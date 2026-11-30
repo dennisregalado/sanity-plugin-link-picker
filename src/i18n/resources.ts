@@ -30,6 +30,8 @@ const linkPickerResources = {
   'anchor.current-document': 'This document',
   /** Header above the sections of the document an anchor's link points to */
   'anchor.linked-sections': 'Sections on the linked page',
+  /** Header above this document's sections, in a link with no target */
+  'anchor.this-page-sections': 'Sections on this page',
   /** Header above the other documents that have sections */
   'anchor.documents': 'Documents with sections',
   /** Picker option that stores the typed text as a custom fragment, e.g. `Use "#team"` */
@@ -43,6 +45,9 @@ const linkPickerResources = {
   /** Picker hint inside a link to a document type without sections */
   'anchor.fragment-only.no-sections':
     "The linked document doesn't have sections. Type a fragment like #team to add one.",
+  /** Picker hint in a link with no target, on a document type without sections */
+  'anchor.fragment-only.this-page':
+    "This document doesn't have sections. Type a fragment like #team to add one.",
   /** Shown in a document's sections list when it has no sections to pick yet */
   'anchor.no-sections': 'No sections yet. Sections can be picked once their page is published.',
 

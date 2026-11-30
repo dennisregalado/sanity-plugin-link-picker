@@ -277,7 +277,7 @@ linkPicker([documents('Pages', 'page')], {
 This registers:
 
 - an `anchor` field type, `{url, reference}`, the same shape as a link: `url` holds a custom fragment like `#my-section`, `reference` a weak reference to a section;
-- an `anchor` field on `link`, after `reference` and before your custom `fields`;
+- an `anchor` field on `link`, after `reference` and before your custom `fields`, hidden when the link goes to a URL;
 - a read-only `sectionAnchor` document type, one document per section, written by a Sanity Function (below).
 
 ```ts
@@ -287,8 +287,10 @@ defineField({name: 'jumpTo', title: 'Jump to', type: 'anchor'})
 ### The anchor picker
 
 - **In a link that points at a document**, the picker goes straight to that document's sections. The anchor can only be on the linked page, so there's no page to choose. Typing searches those sections.
-- **In a link to a URL**, or to a document type without sections, there's nothing to pick: the picker says so, and offers what you type as a custom fragment.
-- **Anywhere else** (a standalone `anchor` field, or a link with no target), the picker lists every document that has sections, with the current document first. Click a document to see its sections in page order. Typing searches all sections.
+- **In a link with no target**, the picker goes straight to the sections of the document being edited, the only page such a link can go to (it resolves to just `#team`).
+- **In a link to a URL**, the anchor field is hidden: type the fragment in the URL itself (`/about#team`, `https://example.com/docs#install`). It's still shown while it holds a value from before, so it can be cleared.
+- **In a link to a document type without sections**, there's nothing to pick: the picker says so, and offers what you type as a custom fragment.
+- **In a standalone `anchor` field**, the picker lists every document that has sections, with the current document first. Click a document to see its sections in page order. Typing searches all sections.
 
 The typed text is always offered as a custom fragment (`team` becomes `#team`). A selected section shows as a breadcrumb, `Page › Section #slug`. Inside a link to that page, where the page is already shown next to it, it's just `Section #slug`.
 

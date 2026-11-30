@@ -75,15 +75,18 @@ test.describe('anchor input', () => {
     await expect(page.getByText('#compare-plans').first()).toBeVisible()
   })
 
-  test('inside a link to a URL, only offers a typed fragment', async ({page}) => {
-    const link = await openDocument(page, '/anchors/structure/anchorDemo;anchor-url', 'link')
-    const input = link.getByPlaceholder(ANCHOR_PLACEHOLDER)
-    await openPicker(input)
-    await expect(page.getByText('This link goes to a URL.')).toBeVisible()
+  test("inside a link with no target, lists this page's sections", async ({page}) => {
+    const link = await openDocument(page, '/anchors/structure/page;page-about', 'cta')
+    await openPicker(link.getByPlaceholder(ANCHOR_PLACEHOLDER))
+    await expect(page.getByText('Sections on this page')).toBeVisible()
+    await expect(option(page, 'doc:anchor-page-about-s3')).toBeVisible()
+    await expect(option(page, 'doc:anchor-page-pricing-p2')).toHaveCount(0)
+  })
 
-    await input.fill('install')
-    await expect(option(page, 'link:#install')).toBeVisible()
-    await expect(page.locator('[data-option-key^="doc:"]')).toHaveCount(0)
+  test('inside a link to a URL, hides the anchor field', async ({page}) => {
+    const link = await openDocument(page, '/anchors/structure/anchorDemo;anchor-url', 'link')
+    await expect(link.getByTestId('field-link.url')).toBeVisible()
+    await expect(link.getByPlaceholder(ANCHOR_PLACEHOLDER)).toHaveCount(0)
   })
 })
 

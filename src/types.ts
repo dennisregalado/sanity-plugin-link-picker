@@ -126,6 +126,8 @@ export type LinkInputProps = ObjectInputProps<LinkValue, LinkSchemaType> & {
  */
 export type AnchorInputProps = ObjectInputProps<AnchorValue> & {
   pluginOptions: AnchorPluginOptions
+  /** The `anchor` field of a link, which can only use sections of the page the link goes to */
+  inLink?: boolean
 }
 
 /**

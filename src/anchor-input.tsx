@@ -26,7 +26,7 @@ function isBrowseValue(value: string) {
 export function AnchorInput(props: AnchorInputProps) {
   const {members, onChange, onPathFocus, path, readOnly, renderDefault, schemaType, value} = props
   const documentTypes = props.pluginOptions.documentTypes
-  const context = useAnchorContext(path, documentTypes)
+  const context = useAnchorContext(path, documentTypes, Boolean(props.inLink))
   const hasReference = Boolean(value?.reference)
 
   // The anchor field renders without its own wrapper (see createAnchorType), so the inner
@@ -109,10 +109,15 @@ type ParentLinkValue = {
  * What the anchor picker offers:
  * - inside a link that points at a document with sections, that document's sections;
  * - inside a link to a URL, or to a document without sections, only a custom `#fragment`;
- * - otherwise (a standalone field, or a link with no target or a `#hash`), every document with
- *   sections, the one being edited first.
+ * - inside a link with no target (or a `#hash`), the sections of the document being edited, the
+ *   only page such a link can go to;
+ * - in a standalone field, every document with sections, the one being edited first.
  */
-function useAnchorContext(path: Path, documentTypes: string[]): AnchorContext | null {
+function useAnchorContext(
+  path: Path,
+  documentTypes: string[],
+  inLink: boolean,
+): AnchorContext | null {
   // Only a field nested in an object can be part of a link
   const parentValue = useFormValue(path.length > 1 ? path.slice(0, -1) : ['_id'])
   const parent: ParentLinkValue | null =
@@ -133,8 +138,12 @@ function useAnchorContext(path: Path, documentTypes: string[]): AnchorContext | 
     }
     if (pointsElsewhere) return {kind: 'fragment-only', reason: 'url'}
     if (typeof currentId !== 'string' || typeof currentType !== 'string') return null
-    return {kind: 'current', _id: getPublishedDocumentId(currentId), _type: currentType}
-  }, [currentId, currentType, documentTypes, linkedId, linkedType, pointsElsewhere])
+    const current = {_id: getPublishedDocumentId(currentId), _type: currentType}
+    if (!inLink) return {kind: 'current', ...current}
+    return documentTypes.includes(currentType)
+      ? {kind: 'this-page', ...current}
+      : {kind: 'fragment-only', reason: 'this-page'}
+  }, [currentId, currentType, documentTypes, inLink, linkedId, linkedType, pointsElsewhere])
 }
 
 /**

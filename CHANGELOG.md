@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- A link's `anchor` field is hidden when the link goes to a URL: type the fragment in the URL
+  itself (`/about#team`). It stays visible while it still holds a value, so it can be cleared.
+- In a link with no target, the anchor picker lists only the sections of the document being
+  edited, since a link with only an anchor can't go to another page. It used to list every
+  document with sections. Standalone `anchor` fields are unchanged.
+- Label and URL stack into rows when the link field is narrower than 32rem, with Studio's usual
+  spacing between them.
+
 ## [2.5.0] - 2026-11-24
 
 ### Added

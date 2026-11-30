@@ -39,6 +39,34 @@ function isAnchorInputProps(
   return props.schemaType.jsonType === 'object'
 }
 
+/** The `anchor` type's components; a link's `anchor` field passes `inLink`. */
+function getAnchorComponents(options: AnchorPluginOptions, {inLink = false} = {}) {
+  const pluginOptions = {documentTypes: options.documentTypes, field: options.field}
+  return {
+    // No fieldset around a single input: the inner field shows the anchor field's title
+    field: (props: FieldProps) => props.children,
+    input: (props: ObjectInputProps) =>
+      isAnchorInputProps(props) ? (
+        <AnchorInput {...props} pluginOptions={pluginOptions} inLink={inLink} />
+      ) : (
+        props.renderDefault(props)
+      ),
+  }
+}
+
+/** A link to a URL (not a `#hash`), which takes its fragment in the URL itself. */
+function isUrlLink(link: unknown): boolean {
+  if (!link || typeof link !== 'object') return false
+  const {url, reference} = link as {url?: unknown; reference?: unknown}
+  return !reference && typeof url === 'string' && url.trim() !== '' && !url.trim().startsWith('#')
+}
+
+function hasAnchorValue(anchor: unknown): boolean {
+  if (!anchor || typeof anchor !== 'object') return false
+  const {url, reference} = anchor as {url?: unknown; reference?: unknown}
+  return Boolean(url || reference)
+}
+
 type LinkPreviewSelection = {
   label?: string
   url?: string
@@ -115,6 +143,11 @@ export function createLinkType(
               name: 'anchor',
               title: 'Anchor',
               type: 'anchor',
+              // A URL takes its #fragment inline. Still shown while it holds a value, e.g. from
+              // before the link pointed at a URL, so it can be cleared.
+              hidden: ({parent, value}) => isUrlLink(parent) && !hasAnchorValue(value),
+              // Field components replace the type's, so these repeat them with `inLink` set
+              components: getAnchorComponents(anchors, {inLink: true}),
               validation: (rule) => rule.custom(validateLinkAnchor).warning(),
             }),
           ]
@@ -134,8 +167,6 @@ export function createLinkType(
 
 /** Builds the `anchor` object type: a custom `#fragment` or a reference to a section. */
 export function createAnchorType(options: AnchorPluginOptions) {
-  const pluginOptions = {documentTypes: options.documentTypes, field: options.field}
-
   return defineType({
     name: 'anchor',
     title: 'Anchor',
@@ -183,16 +214,7 @@ export function createAnchorType(options: AnchorPluginOptions) {
         validation: (rule) => rule.custom(validateSectionReference).warning(),
       }),
     ],
-    components: {
-      // No fieldset around a single input: the inner field shows the anchor field's title
-      field: (props: FieldProps) => props.children,
-      input: (props: ObjectInputProps) =>
-        isAnchorInputProps(props) ? (
-          <AnchorInput {...props} pluginOptions={pluginOptions} />
-        ) : (
-          props.renderDefault(props)
-        ),
-    },
+    components: getAnchorComponents(options),
   })
 }
 

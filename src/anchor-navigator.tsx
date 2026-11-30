@@ -46,19 +46,21 @@ export type AnchorContext =
   | {
       /**
        * `current`: the document being edited, listed first. `linked`: the document the
-       * surrounding link points to; the picker only offers its sections.
+       * surrounding link points to; the picker only offers its sections. `this-page`: the
+       * document being edited, for a link with no target, which can only go to its own sections.
        */
-      kind: 'current' | 'linked'
+      kind: 'current' | 'linked' | 'this-page'
       _id: string
       _type: string
     }
   | {
       /**
        * Only a custom `#fragment` can be used: the surrounding link goes to a URL (`url`), or to
-       * a document without sections (`no-sections`).
+       * a document without sections (`no-sections`), or has no target and is on a document
+       * without sections (`this-page`).
        */
       kind: 'fragment-only'
-      reason: 'url' | 'no-sections'
+      reason: 'url' | 'no-sections' | 'this-page'
     }
   /** The linked document's type is loading. */
   | {kind: 'loading'}
@@ -159,11 +161,12 @@ function AnchorNavigatorContent({
     [t],
   )
 
-  // Inside a link to a document, the anchor can only be one of that document's sections, so the
-  // picker skips choosing a document
+  // Inside a link, the anchor can only be one of the linked document's sections, or of this
+  // document's for a link with no target, so the picker skips choosing a document
   const linkedFolder = useMemo(
     () =>
-      context?.kind === 'linked' && documentTypes.includes(context._type)
+      (context?.kind === 'linked' || context?.kind === 'this-page') &&
+      documentTypes.includes(context._type)
         ? getSectionsFolder(context, sectionsField)
         : null,
     [context, documentTypes, sectionsField],
@@ -182,13 +185,7 @@ function AnchorNavigatorContent({
             staticRoutes={NO_STATIC_ROUTES}
           />
         ) : (
-          <PickerHint>
-            {t(
-              context.reason === 'url'
-                ? 'anchor.fragment-only.url'
-                : 'anchor.fragment-only.no-sections',
-            )}
-          </PickerHint>
+          <PickerHint>{t(`anchor.fragment-only.${context.reason}`)}</PickerHint>
         )}
       </NavigatorFrame>
     )
@@ -217,7 +214,13 @@ function AnchorNavigatorContent({
           staticRoutes={NO_STATIC_ROUTES}
         />
       ) : linkedFolder ? (
-        <Folder emptyMessage={noSections} item={linkedFolder} title={t('anchor.linked-sections')} />
+        <Folder
+          emptyMessage={noSections}
+          item={linkedFolder}
+          title={t(
+            context?.kind === 'this-page' ? 'anchor.this-page-sections' : 'anchor.linked-sections',
+          )}
+        />
       ) : currentFolder ? (
         <Folder emptyMessage={noSections} item={currentFolder} />
       ) : (

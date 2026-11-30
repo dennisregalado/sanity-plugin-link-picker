@@ -31,6 +31,10 @@ const linkable = ['page', 'product', 'collection'].map((name) =>
     fields: [
       defineField({name: 'title', type: 'string'}),
       defineField({name: 'slug', type: 'slug'}),
+      // A link on a page: with no target, its anchor can only be one of this page's sections
+      ...(name === 'page'
+        ? [defineField({name: 'cta', title: 'Call to action', type: 'link'})]
+        : []),
       // Pages have sections; the anchors Function turns each one into a `sectionAnchor` document
       ...(name === 'page'
         ? [
