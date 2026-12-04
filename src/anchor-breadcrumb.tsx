@@ -10,6 +10,7 @@ import {API_VERSION} from './constants'
 import {linkPickerLocaleNamespace} from './i18n'
 import {MutedPreview, usePreviewTitle} from './navigator'
 import {getSectionFields, useSectionPreview} from './section-preview'
+import {TooltipPath, TruncatedText} from './truncated-text'
 
 export type AnchorSummary = {
   sectionKey?: string
@@ -168,11 +169,11 @@ export function AnchorBreadcrumb({
         layout="compact"
         media={onLinkedPage ? sectionPreview?.media : undefined}
         title={
-          <span
+          <TruncatedText
             style={ROW}
-            title={[onLinkedPage ? null : parentTitle, sectionTitle, hash]
-              .filter(Boolean)
-              .join(' › ')}
+            tooltip={
+              <TooltipPath parts={[onLinkedPage ? null : parentTitle, sectionTitle, hash]} />
+            }
           >
             {onLinkedPage ? null : (
               <>
@@ -206,7 +207,7 @@ export function AnchorBreadcrumb({
               ) : null}
               {hash ? <span style={{...PART, ...MUTED, flexShrink: 1}}>{hash}</span> : null}
             </span>
-          </span>
+          </TruncatedText>
         }
       />
     </Box>
