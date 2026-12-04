@@ -1,5 +1,6 @@
 import {ChevronLeftIcon} from '@sanity/icons/ChevronLeft'
 import {ChevronRightIcon} from '@sanity/icons/ChevronRight'
+import {HashIcon} from '@sanity/icons/Hash'
 import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
 import {Tooltip} from '@sanity/ui/tooltip'
 import React, {useEffect, useMemo, useState} from 'react'
@@ -149,7 +150,8 @@ export function Folder({
     }
 
     if (item.documentType && items.length === 0) {
-      return [backRow, {type: 'empty'}]
+      // A page without sections, opened from a link: only a custom anchor can be added
+      return [backRow, item.parent ? {type: 'hint'} : {type: 'empty'}]
     }
 
     return [
@@ -238,7 +240,11 @@ export function Folder({
           }
 
           if (row.type === 'hint') {
-            return <PickerHint>{t('anchor.custom-hint')}</PickerHint>
+            return (
+              <PickerHint>
+                {t(items.length === 0 ? 'anchor.custom-hint-empty' : 'anchor.custom-hint')}
+              </PickerHint>
+            )
           }
 
           if (row.type === 'empty') {
@@ -357,10 +363,12 @@ export function DocumentItem({
   const sectionsOptionProps = useOptionProps(`sections:${item._id}`)
   const {t} = useTranslation(linkPickerLocaleNamespace)
   const label = item.label || item.title || previewTitle
-  const sectionCount = item.sectionCount ?? 0
+  // Only set where rows are fetched with section counts; 0 still offers a custom anchor
+  const sectionCount = item.sectionCount
+  const hasSections = (sectionCount ?? 0) > 0
   const showSections = Boolean(
     sections &&
-    sectionCount > 0 &&
+    typeof sectionCount === 'number' &&
     item._id &&
     item._type &&
     sections.documentTypes.includes(item._type),
@@ -419,14 +427,16 @@ export function DocumentItem({
         animate
         content={
           <Text size={1} weight="medium">
-            {t('link.sections')}
+            {t(hasSections ? 'link.sections' : 'link.custom-anchor')}
           </Text>
         }
         placement="top"
       >
         <Button
           {...sectionsOptionProps}
-          aria-label={t('link.sections-count', {count: sectionCount})}
+          aria-label={
+            hasSections ? t('link.sections-count', {count: sectionCount}) : t('link.custom-anchor')
+          }
           mode="bleed"
           paddingX={2}
           paddingY={2}
@@ -434,10 +444,11 @@ export function DocumentItem({
             pushFolder(getSectionsFolder({_id: documentId, label}, sections?.field, true))
           }
         >
-          {/* The count says what's inside; a bare chevron would look like a folder row */}
+          {/* The count says what's inside; a bare chevron would look like a folder row. Without
+              sections, # says it adds a custom anchor */}
           <Flex align="center" gap={2}>
             <Text muted size={1} weight="medium">
-              {sectionCount}
+              {hasSections ? sectionCount : <HashIcon />}
             </Text>
             <Text muted size={1}>
               <ChevronRightIcon />

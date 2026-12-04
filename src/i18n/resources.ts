@@ -31,6 +31,8 @@ const linkPickerResources = {
   /** Accessible label for that button, with the number of sections */
   'link.sections-count_one': 'Link to a section ({{count}} section)',
   'link.sections-count_other': 'Link to a section ({{count}} sections)',
+  /** Tooltip and accessible label for that button on a document without sections */
+  'link.custom-anchor': 'Add a custom anchor',
   /** Shown after the number of a phone link displayed as a card */
   'link.phone': 'Phone',
   /** Header above the document an anchor field is on */
@@ -43,6 +45,8 @@ const linkPickerResources = {
   'anchor.use-fragment': 'Use "{{fragment}}"',
   /** Shown below a page's sections in the link picker */
   'anchor.custom-hint': 'Type to search these sections, or to add a custom anchor like #team',
+  /** Shown instead for a page without sections */
+  'anchor.custom-hint-empty': 'No sections yet. Type to add a custom anchor, like #team',
   /** Shown when a selected section's anchor document no longer exists */
   'anchor.missing': 'Section not found',
   /** Fallback for a document or section without a title */
