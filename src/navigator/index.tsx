@@ -4,8 +4,11 @@
  * Groups render section labels, routes select URL values immediately, and
  * document folders drill into Sanity query results to select references.
  */
-import {useMemo} from 'react'
+import {useCallback, useMemo} from 'react'
+import {useTranslation} from 'sanity'
 
+import {SECTION_ANCHOR_TYPE} from '../anchors'
+import {linkPickerLocaleNamespace} from '../i18n'
 import {
   getFlattenedLinkRoutes,
   getReferenceTypesFromRoutes,
@@ -16,10 +19,14 @@ import {NavigationProvider, useNavigation} from './context'
 import {normalizeLinkIcon} from './icons'
 import {Folder, PageMenu} from './items'
 import {NavigatorFrame} from './list'
-import {SearchResults} from './search-results'
+import {getTypedFragmentResult, getTypedLinkResult, SearchResults} from './search-results'
+import {HAS_SECTIONS_PROJECTION, type NavigatorSections} from './sections'
 import type {MenuItem, NavigatorSelection} from './types'
 
 const NO_ROUTES: LinkRouteDefinition[] = []
+const NO_STATIC_ROUTES: StaticLinkRoute[] = []
+const NO_DOCUMENT_TYPES: string[] = []
+const SECTION_TYPES = [SECTION_ANCHOR_TYPE]
 
 type NavigatorProps = {
   onSelect?: (item: NavigatorSelection) => void
@@ -32,9 +39,14 @@ type NavigatorProps = {
   optionIdPrefix?: string
   /** Called when the visible options change because a folder was opened or closed */
   onNavigate?: () => void
+  /** Section anchors: documents of these types can be opened to link to one of their sections */
+  sections?: NavigatorSections
 }
 
-function normalizeRoutes(routes: LinkRouteDefinition[]): MenuItem[] {
+function normalizeRoutes(
+  routes: LinkRouteDefinition[],
+  sections: NavigatorSections | undefined,
+): MenuItem[] {
   return routes.map((route) => {
     switch (route.type) {
       case 'route':
@@ -49,7 +61,7 @@ function normalizeRoutes(routes: LinkRouteDefinition[]): MenuItem[] {
           label: route.title,
           type: 'group',
           icon: normalizeLinkIcon(route.icon),
-          children: normalizeRoutes(route.routes),
+          children: normalizeRoutes(route.routes, sections),
         }
       case 'documents':
         return {
@@ -59,6 +71,9 @@ function normalizeRoutes(routes: LinkRouteDefinition[]): MenuItem[] {
           documentType: route.documentType,
           filter: route.filter,
           filterParams: route.filterParams,
+          ...(sections?.documentTypes.includes(route.documentType)
+            ? {projection: HAS_SECTIONS_PROJECTION}
+            : {}),
         }
       default:
         throw new Error(`Unsupported link route: ${JSON.stringify(route)}`)
@@ -76,9 +91,13 @@ export function VisualEditorNavigator({
   activeOption = NO_ACTIVE_OPTION,
   optionIdPrefix = 'link-picker',
   onNavigate,
+  sections,
 }: NavigatorProps) {
   const filteredRoutes = routes ?? NO_ROUTES
-  const menuItems = useMemo(() => normalizeRoutes(filteredRoutes), [filteredRoutes])
+  const menuItems = useMemo(
+    () => normalizeRoutes(filteredRoutes, sections),
+    [filteredRoutes, sections],
+  )
   const documentTypes = useMemo(() => getReferenceTypesFromRoutes(filteredRoutes), [filteredRoutes])
   const staticRoutes = useMemo(() => getFlattenedLinkRoutes(filteredRoutes), [filteredRoutes])
 
@@ -89,6 +108,7 @@ export function VisualEditorNavigator({
       onNavigate={onNavigate}
       activeOption={activeOption}
       optionIdPrefix={optionIdPrefix}
+      sections={sections}
     >
       <NavigatorContent
         documentTypes={documentTypes}
@@ -111,17 +131,49 @@ function NavigatorContent({
   searchQuery?: string
   staticRoutes: StaticLinkRoute[]
 }) {
-  const {navigationStack} = useNavigation()
+  const {t} = useTranslation(linkPickerLocaleNamespace)
+  const {navigationStack, sections} = useNavigation()
   const currentFolder = navigationStack[navigationStack.length - 1]
   const trimmedSearchQuery = searchQuery?.trim() || ''
+  // A page's sections, opened from a link: typing searches them or adds a custom anchor
+  const sectionsFolder = currentFolder?.parent ? currentFolder : null
+  // `#team` alone links to that section on the current page; documents can't match it
+  const isFragment = trimmedSearchQuery.startsWith('#')
+
+  const getTypedSectionResult = useCallback(
+    (query: string) =>
+      getTypedFragmentResult(query, (fragment) => t('anchor.use-fragment', {fragment})),
+    [t],
+  )
+  const getTypedRootResult = useCallback(
+    (query: string) =>
+      query.startsWith('#')
+        ? getTypedFragmentResult(query, (fragment) => t('link.use-fragment-here', {fragment}))
+        : getTypedLinkResult(query),
+    [t],
+  )
 
   return (
     <NavigatorFrame>
-      {trimmedSearchQuery ? (
+      {trimmedSearchQuery && sectionsFolder ? (
         <SearchResults
-          documentTypes={documentTypes}
+          documentTypes={SECTION_TYPES}
+          filter={sectionsFolder.filter}
+          filterParams={sectionsFolder.filterParams}
+          getTypedResult={getTypedSectionResult}
+          parent={sectionsFolder.parent}
+          projection={sectionsFolder.projection}
           query={trimmedSearchQuery}
-          staticRoutes={staticRoutes}
+          staticRoutes={NO_STATIC_ROUTES}
+        />
+      ) : trimmedSearchQuery ? (
+        <SearchResults
+          documentTypes={isFragment ? NO_DOCUMENT_TYPES : documentTypes}
+          getTypedResult={getTypedRootResult}
+          projection={sections ? HAS_SECTIONS_PROJECTION : undefined}
+          query={trimmedSearchQuery}
+          staticRoutes={isFragment ? NO_STATIC_ROUTES : staticRoutes}
+          typedIsDefault={isFragment}
         />
       ) : currentFolder ? (
         <Folder item={currentFolder} />
@@ -147,6 +199,7 @@ export {
   SkeletonItem,
 } from './list'
 export {SearchResults} from './search-results'
+export {getSectionsFolder, type NavigatorSections} from './sections'
 export type {
   BaseNavigatorProps,
   MenuItem,

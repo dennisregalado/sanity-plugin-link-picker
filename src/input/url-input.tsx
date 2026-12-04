@@ -55,6 +55,7 @@ function URLInput(props: StringInputProps) {
     }
 
     onChange(nextValue ? set(nextHref) : unset())
+    if (nextValue) linkContext.onCommitHref?.(nextHref)
   }
 
   const pickerOpen = linkContext.canOpenPopover && linkContext.popoverOpen

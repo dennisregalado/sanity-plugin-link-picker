@@ -43,6 +43,10 @@ type PickerContextValue = {
   sectionsField?: string
   /** The preset route a saved value matches, shown as a card instead of the text input. */
   getPreset?: (value: string) => LinkPreset | null
+  /** Called after a typed or pasted URL is saved to `url` */
+  onCommitHref?: (href: string) => void
+  /** The surrounding link's anchor, shown in its reference card: `Page › Section #slug` */
+  linkAnchor?: {reference?: string; url?: string}
   /** Element id of the keyboard-highlighted option, for aria-activedescendant */
   activeOptionId: string | undefined
   moveActiveOption: (delta: number) => void
@@ -73,6 +77,9 @@ type PickerFieldProps = {
   /** Called after the selected reference is cleared with the Replace button. */
   onReplaceReference?: () => void
   onSelect: (selection: LinkSelection) => void
+  /** Called after a typed or pasted URL is saved to `url` */
+  onCommitHref?: (href: string) => void
+  linkAnchor?: PickerContextValue['linkAnchor']
   renderNavigator: (props: PickerNavigatorProps) => ReactNode
   normalizeHref: PickerContextValue['normalizeHref']
   isBrowseValue: PickerContextValue['isBrowseValue']
@@ -96,6 +103,8 @@ export function PickerField({
   onPathFocus,
   onReplaceReference,
   onSelect,
+  onCommitHref,
+  linkAnchor,
   renderNavigator,
   normalizeHref,
   isBrowseValue,
@@ -157,7 +166,12 @@ export function PickerField({
   )
 
   const selectActiveOption = useCallback(() => {
-    const option = getOptionElements().find((element) => element.dataset.optionKey === activeOption)
+    const options = getOptionElements()
+    // Without a highlight, Enter picks the option the navigator marks as the default (the typed
+    // fragment inside a page's sections), so it isn't saved as a bare `#fragment` on the link
+    const option =
+      options.find((element) => element.dataset.optionKey === activeOption) ??
+      options.find((element) => element.dataset.defaultOption === 'true')
     if (!option) return false
     option.click()
     return true
@@ -209,6 +223,8 @@ export function PickerField({
       linkedDocumentId,
       sectionsField,
       getPreset,
+      onCommitHref,
+      linkAnchor,
       activeOptionId: activeOption ? getOptionId(popoverId, activeOption) : undefined,
       moveActiveOption,
       selectActiveOption,
@@ -224,6 +240,8 @@ export function PickerField({
       isBrowseValue,
       linkedDocumentId,
       normalizeHref,
+      onCommitHref,
+      linkAnchor,
       sectionsField,
       openPopover,
       popoverId,

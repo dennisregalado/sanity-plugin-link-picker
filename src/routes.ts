@@ -48,6 +48,13 @@ export type LinkDocumentFolder = {
   icon?: LinkIconInput
   filter?: string
   filterParams?: QueryParams
+  /**
+   * The documents' URL on your site, with `:slug` for the slug, for example `/pages/:slug`. A
+   * pasted or typed link that matches it is stored as a reference to that document instead.
+   */
+  path?: string
+  /** GROQ expression for the slug in `path`. Defaults to `slug.current`. */
+  slug?: string
 }
 
 /**

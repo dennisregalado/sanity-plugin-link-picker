@@ -1,5 +1,5 @@
 import {Box, Grid, Stack} from '@sanity/ui'
-import {useCallback, useEffect, useMemo} from 'react'
+import {useCallback, useEffect, useMemo, useRef} from 'react'
 import {unset, useTranslation} from 'sanity'
 
 import {getSystemLinkType, normalizeLinkHref} from '../href'
@@ -16,6 +16,7 @@ import {
   type LinksPluginProps,
 } from '../routes'
 import type {LinkInputProps} from '../types'
+import {useCurrentTargetTitle, useResolveInternalLink} from './internal-link'
 import {getMemberFieldName, withInputComponent} from './members'
 import {LinkPreset, PickerField, PickerNavigatorProps} from './picker-field'
 import {ReferencePreviewInput} from './reference-preview-input'
@@ -89,24 +90,72 @@ export function LinkInput(props: LinkInputProps) {
   }, [members])
 
   // The built-in `anchor` field and fields added through `linkPicker(routes, {fields})`, plus any
-  // fieldsets/decorations.
+  // fieldsets/decorations. With a reference, the anchor is shown in its card instead.
   const extraMembers = useMemo(() => {
     return members.filter((member) => {
       const fieldName = getMemberFieldName(member)
+      if (fieldName === 'anchor' && hasReference) return false
       return !fieldName || !BUILT_IN_FIELD_NAMES.has(fieldName)
     })
-  }, [members])
+  }, [hasReference, members])
 
-  const handleSelect = useCallback(
-    (selected: LinkSelection) => onChange(buildSelectionPatches(schemaType.name, selected, value)),
-    [onChange, schemaType.name, value],
+  const anchorReference = value?.anchor?.reference?._ref
+  const anchorUrl = value?.anchor?.url ?? undefined
+  const linkAnchor = useMemo(
+    () => (anchorReference || anchorUrl ? {reference: anchorReference, url: anchorUrl} : undefined),
+    [anchorReference, anchorUrl],
   )
 
-  // The link no longer points at the page its section anchor is on
-  const hasSectionAnchor = Boolean(value?.anchor?.reference)
+  // A label equal to this title was filled in by the picker, so the next selection replaces it
+  const currentTitle = useCurrentTargetTitle(value, flattenedRoutes)
+  const latest = useRef({value, currentTitle})
+  // Replace clears the reference before the next pick, so remember the title it had
+  const lastTitle = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    latest.current = {value, currentTitle}
+    if (currentTitle !== undefined) lastTitle.current = currentTitle
+  }, [value, currentTitle])
+
+  const applySelection = useCallback(
+    (selected: LinkSelection) =>
+      onChange(
+        buildSelectionPatches(schemaType.name, selected, latest.current.value, {
+          previousTitle: latest.current.currentTitle ?? lastTitle.current,
+        }),
+      ),
+    [onChange, schemaType.name],
+  )
+
+  // A link on your own site becomes a path, or a reference to the document at that path
+  const resolveInternalLink = useResolveInternalLink({
+    routes,
+    origins: props.pluginOptions?.origins,
+    anchors: props.pluginOptions?.anchors,
+  })
+  const handleCommitHref = useCallback(
+    (href: string) => {
+      void resolveInternalLink(href).then((resolved) => {
+        // Skip if the URL was changed again while resolving
+        if (resolved && latest.current.value?.url === href) applySelection(resolved)
+        return undefined
+      })
+    },
+    [applySelection, resolveInternalLink],
+  )
+
+  const handleSelect = useCallback(
+    (selected: LinkSelection) => {
+      applySelection(selected)
+      if (selected.href && !selected._id) handleCommitHref(selected.href)
+    },
+    [applySelection, handleCommitHref],
+  )
+
+  // The anchor is part of the card being replaced: a section or custom fragment on the old page
+  const hasAnchor = Boolean(linkAnchor)
   const handleReplaceReference = useCallback(() => {
-    if (hasSectionAnchor) onChange(unset(['anchor', 'reference']))
-  }, [hasSectionAnchor, onChange])
+    if (hasAnchor) onChange(unset(['anchor']))
+  }, [hasAnchor, onChange])
 
   // Shown as a card instead of the text input when not editing: a preset route's path shows as
   // that route; any other valid email or phone link shows its address or number
@@ -140,11 +189,18 @@ export function LinkInput(props: LinkInputProps) {
     [flattenedRoutes],
   )
 
+  // With section anchors, documents that have sections can be opened to link to a section
+  const anchors = props.pluginOptions?.anchors
+  const sections = useMemo(
+    () => (anchors ? {documentTypes: anchors.documentTypes, field: anchors.field} : undefined),
+    [anchors],
+  )
+
   const renderNavigator = useCallback(
     (navigatorProps: PickerNavigatorProps) => (
-      <VisualEditorNavigator {...navigatorProps} routes={routes} />
+      <VisualEditorNavigator {...navigatorProps} routes={routes} sections={sections} />
     ),
-    [routes],
+    [routes, sections],
   )
 
   return (
@@ -154,6 +210,8 @@ export function LinkInput(props: LinkInputProps) {
       onPathFocus={onPathFocus}
       onReplaceReference={handleReplaceReference}
       onSelect={handleSelect}
+      onCommitHref={handleCommitHref}
+      linkAnchor={linkAnchor}
       renderNavigator={renderNavigator}
       normalizeHref={normalizeLinkHref}
       getPreset={getPreset}

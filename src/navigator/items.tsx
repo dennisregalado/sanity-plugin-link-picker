@@ -1,6 +1,7 @@
 import {ChevronLeftIcon} from '@sanity/icons/ChevronLeft'
 import {ChevronRightIcon} from '@sanity/icons/ChevronRight'
 import {Box, Button, Flex, Stack, Text} from '@sanity/ui'
+import {Tooltip} from '@sanity/ui/tooltip'
 import React, {useEffect, useMemo, useState} from 'react'
 import {
   SanityDefaultPreview,
@@ -22,15 +23,18 @@ import {formatResultCount, useDocumentSearch} from './document-search'
 import {DefaultIcon} from './icons'
 import {
   EmptyFolderState,
+  PickerHint,
   PINNED_FIRST_ROW,
   ResultAnnouncement,
   ScrollableList,
   SkeletonItem,
 } from './list'
-import type {MenuItem, SearchDocument} from './types'
+import {getSectionsFolder} from './sections'
+import type {MenuItem, NavigatorSelection, SearchDocument} from './types'
 
 type FolderRow =
   | {type: 'back'}
+  | {type: 'hint'}
   | {type: 'document'; document: SearchDocument}
   | {type: 'empty'}
   | {type: 'skeleton'; index: number}
@@ -150,6 +154,8 @@ export function Folder({
 
     return [
       backRow,
+      // Opened from a link: say that typing adds a custom anchor on this page
+      ...(item.parent ? [{type: 'hint' as const}] : []),
       ...items.map((document) => ({
         type: 'document' as const,
         document,
@@ -161,7 +167,7 @@ export function Folder({
           }))
         : []),
     ]
-  }, [item.documentType, items, loading, loadingMore])
+  }, [item.documentType, item.parent, items, loading, loadingMore])
   const {t} = useTranslation(linkPickerLocaleNamespace)
   const resultLabel = formatResultCount(t, items.length, hasNextPage)
 
@@ -173,6 +179,7 @@ export function Folder({
       <ScrollableList
         getKey={(row, index) => {
           if (row.type === 'back') return 'back'
+          if (row.type === 'hint') return 'hint'
           if (row.type === 'empty') return 'empty'
           if (row.type === 'skeleton') return `skeleton-${row.index}`
           return `${row.document._id || 'document'}-${index}`
@@ -230,6 +237,10 @@ export function Folder({
             return <SkeletonItem />
           }
 
+          if (row.type === 'hint') {
+            return <PickerHint>{t('anchor.custom-hint')}</PickerHint>
+          }
+
           if (row.type === 'empty') {
             return <EmptyFolderState message={emptyMessage} />
           }
@@ -239,6 +250,7 @@ export function Folder({
               icon={item.icon}
               item={row.document}
               optionKey={`doc:${row.document._id}`}
+              parent={item.parent}
               perspectiveStack={perspective.perspectiveStack}
             />
           )
@@ -248,18 +260,33 @@ export function Folder({
   )
 }
 
-export function PageItem({item, optionKey}: {item: MenuItem; optionKey: string}) {
+export function PageItem({
+  item,
+  optionKey,
+  selection,
+  isDefault,
+}: {
+  item: MenuItem
+  optionKey: string
+  /** What picking it selects, instead of its `href` and label */
+  selection?: NavigatorSelection
+  /** Picked by Enter when no option is highlighted */
+  isDefault?: boolean
+}) {
   const {onSelect} = useNavigation()
   const optionProps = useOptionProps(optionKey)
 
   return (
     <Button
       {...optionProps}
+      data-default-option={isDefault ? 'true' : undefined}
       onClick={() => {
-        onSelect?.({
-          label: item.omitLabelOnSelect ? undefined : item.label,
-          href: item.href,
-        })
+        onSelect?.(
+          selection ?? {
+            label: item.omitLabelOnSelect ? undefined : item.label,
+            href: item.href,
+          },
+        )
       }}
       mode="bleed"
       padding={1}
@@ -301,10 +328,13 @@ export function DocumentItem({
   icon,
   item,
   optionKey,
+  parent,
   perspectiveStack,
 }: {
   icon?: React.ElementType
   optionKey: string
+  /** Set in a link picker's sections folder: picking a section links to this document */
+  parent?: MenuItem['parent']
   item: {
     title?: string
     label?: string
@@ -314,32 +344,39 @@ export function DocumentItem({
     section?: unknown
     parentType?: string
     sectionsField?: string
+    sectionCount?: number
   }
   perspectiveStack?: PerspectiveStack
 }) {
-  const {onSelect} = useNavigation()
+  const {onSelect, pushFolder, sections} = useNavigation()
   const schema = useSchema()
   const schemaType = item._type ? schema.get(item._type) : undefined
   const fallbackMedia = item._id === 'default' ? DefaultIcon : icon
   const previewTitle = usePreviewTitle(item._id, schemaType, perspectiveStack)
   const optionProps = useOptionProps(optionKey)
+  const sectionsOptionProps = useOptionProps(`sections:${item._id}`)
+  const {t} = useTranslation(linkPickerLocaleNamespace)
   const label = item.label || item.title || previewTitle
+  const sectionCount = item.sectionCount ?? 0
+  const showSections = Boolean(
+    sections &&
+    sectionCount > 0 &&
+    item._id &&
+    item._type &&
+    sections.documentTypes.includes(item._type),
+  )
 
-  return (
-    <Button
-      {...optionProps}
-      mode={'bleed'}
-      width="fill"
-      padding={1}
-      onClick={() =>
-        onSelect?.({
-          reference: item._id,
-          label,
-          _type: item._type,
-          _id: item._id,
-        })
-      }
-    >
+  const select = () => {
+    if (parent && item._type === SECTION_ANCHOR_TYPE) {
+      // The link goes to the page the section is on, with the section as its anchor
+      onSelect?.({label: parent.label, _id: parent._id, anchorId: item._id})
+      return
+    }
+    onSelect?.({reference: item._id, label, _type: item._type, _id: item._id})
+  }
+
+  const documentButton = (
+    <Button {...optionProps} mode={'bleed'} width="fill" padding={1} onClick={select}>
       {item._type === SECTION_ANCHOR_TYPE ? (
         // Sections show their own section type's icon, not the anchor document's
         <Box style={{width: '100%'}}>
@@ -366,5 +403,48 @@ export function DocumentItem({
         </Box>
       )}
     </Button>
+  )
+
+  if (!showSections || !item._id) return documentButton
+  const documentId = item._id
+
+  return (
+    <Flex align="center" gap={1}>
+      <Box flex={1} style={{minWidth: 0}}>
+        {documentButton}
+      </Box>
+      <Tooltip
+        // Rendered outside the dropdown, which would clip it and scroll sideways
+        portal
+        animate
+        content={
+          <Text size={1} weight="medium">
+            {t('link.sections')}
+          </Text>
+        }
+        placement="top"
+      >
+        <Button
+          {...sectionsOptionProps}
+          aria-label={t('link.sections-count', {count: sectionCount})}
+          mode="bleed"
+          paddingX={2}
+          paddingY={2}
+          onClick={() =>
+            pushFolder(getSectionsFolder({_id: documentId, label}, sections?.field, true))
+          }
+        >
+          {/* The count says what's inside; a bare chevron would look like a folder row */}
+          <Flex align="center" gap={2}>
+            <Text muted size={1} weight="medium">
+              {sectionCount}
+            </Text>
+            <Text muted size={1}>
+              <ChevronRightIcon />
+            </Text>
+          </Flex>
+        </Button>
+      </Tooltip>
+    </Flex>
   )
 }

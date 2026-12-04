@@ -99,6 +99,8 @@ export function ScrollableList<T>({
       {pinnedIndices.map((index) => (
         <Card
           key={getKey(items[index], index)}
+          // The same inset from the dropdown's edge on top as on the sides
+          paddingTop={1}
           paddingX={1}
           style={{position: 'sticky', top: 0, zIndex: 1}}
         >

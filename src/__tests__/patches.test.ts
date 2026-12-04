@@ -101,3 +101,78 @@ describe('buildSelectionPatches with a section anchor', () => {
     )
   })
 })
+
+describe('buildSelectionPatches with a section', () => {
+  const selection = {_id: 'drafts.page-2', label: 'Page 2', anchorId: 'drafts.anchor-page-2-team'}
+
+  it('links to the page and stores the section as the anchor', () => {
+    const patches = buildSelectionPatches('link', selection)
+    expect(patches).toContainEqual(
+      expect.objectContaining({
+        type: 'set',
+        path: ['reference'],
+        value: {_type: 'reference', _ref: 'page-2', _weak: true},
+      }),
+    )
+    expect(patches).toContainEqual(
+      expect.objectContaining({
+        type: 'set',
+        path: ['anchor', 'reference'],
+        value: {_type: 'reference', _ref: 'anchor-page-2-team', _weak: true},
+      }),
+    )
+  })
+
+  it('replaces a custom fragment and an anchor on another page', () => {
+    const current = {
+      reference: {_ref: 'page-1'},
+      anchor: {url: '#old', reference: {_ref: 'anchor-page-1-hero'}},
+    }
+    const patches = buildSelectionPatches('link', selection, current)
+    expect(patches).toContainEqual(
+      expect.objectContaining({type: 'unset', path: ['anchor', 'url']}),
+    )
+    expect(patches).not.toContainEqual(
+      expect.objectContaining({type: 'unset', path: ['anchor', 'reference']}),
+    )
+  })
+})
+
+describe('buildSelectionPatches labels', () => {
+  const setsLabel = (label: string) =>
+    expect.objectContaining({type: 'set', path: ['label'], value: label})
+
+  it('fills an empty label', () => {
+    const patches = buildSelectionPatches('link', {_id: 'page-2', label: 'About'}, {label: ''})
+    expect(patches).toContainEqual(setsLabel('About'))
+  })
+
+  it('keeps a label the editor typed', () => {
+    const current = {label: 'Apply now', reference: {_ref: 'page-1'}}
+    const patches = buildSelectionPatches('link', {_id: 'page-2', label: 'About'}, current, {
+      previousTitle: 'Trade Program',
+    })
+    expect(patches).not.toContainEqual(expect.objectContaining({path: ['label']}))
+  })
+
+  it('replaces a label that is still the previous title', () => {
+    const current = {label: 'Trade Program', reference: {_ref: 'page-1'}}
+    const patches = buildSelectionPatches('link', {_id: 'page-2', label: 'About'}, current, {
+      previousTitle: 'Trade Program',
+    })
+    expect(patches).toContainEqual(setsLabel('About'))
+  })
+})
+
+describe('buildSelectionPatches with a custom fragment', () => {
+  it('stores the fragment as the anchor URL and clears a section', () => {
+    const current = {reference: {_ref: 'page-1'}, anchor: {reference: {_ref: 'anchor-1'}}}
+    const patches = buildSelectionPatches('link', {_id: 'page-2', fragment: 'team'}, current)
+    expect(patches).toContainEqual(
+      expect.objectContaining({type: 'set', path: ['anchor', 'url'], value: '#team'}),
+    )
+    expect(patches).toContainEqual(
+      expect.objectContaining({type: 'unset', path: ['anchor', 'reference']}),
+    )
+  })
+})

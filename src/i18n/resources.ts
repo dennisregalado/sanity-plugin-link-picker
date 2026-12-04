@@ -24,6 +24,13 @@ const linkPickerResources = {
   'link.replace': 'Replace link',
   /** Shown after the address of an email link displayed as a card */
   'link.email': 'Email',
+  /** Tooltip and accessible label for the button on a document row that lists its sections */
+  'link.sections': 'Link to a section',
+  /** Option for a typed `#fragment` in a link: a section on the page the link is on */
+  'link.use-fragment-here': 'Use "{{fragment}}" on this page',
+  /** Accessible label for that button, with the number of sections */
+  'link.sections-count_one': 'Link to a section ({{count}} section)',
+  'link.sections-count_other': 'Link to a section ({{count}} sections)',
   /** Shown after the number of a phone link displayed as a card */
   'link.phone': 'Phone',
   /** Header above the document an anchor field is on */
@@ -34,6 +41,8 @@ const linkPickerResources = {
   'anchor.documents': 'Documents with sections',
   /** Picker option that stores the typed text as a custom fragment, e.g. `Use "#team"` */
   'anchor.use-fragment': 'Use "{{fragment}}"',
+  /** Shown below a page's sections in the link picker */
+  'anchor.custom-hint': 'Type to search these sections, or to add a custom anchor like #team',
   /** Shown when a selected section's anchor document no longer exists */
   'anchor.missing': 'Section not found',
   /** Fallback for a document or section without a title */

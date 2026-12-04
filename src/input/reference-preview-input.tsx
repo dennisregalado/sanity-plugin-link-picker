@@ -75,12 +75,17 @@ export function ReferencePreviewInput(props: InputProps) {
 
   // A section opens the page it's on, at the section, rather than its read-only anchor document
   const isSection = linkTarget?.documentType === SECTION_ANCHOR_TYPE
+  // A link's anchor is shown in its page's card, `Page › Section #slug`, and opens it there
+  const linkAnchor = isSection ? undefined : linkContext.linkAnchor
+  const linkSectionId = linkTarget ? linkAnchor?.reference : undefined
+  const linkFragment = linkTarget && !linkSectionId ? linkAnchor?.url || undefined : undefined
   const anchorSummary = useAnchorSummary(
-    isSection ? documentId : undefined,
+    isSection ? documentId : linkSectionId,
     linkContext.sectionsField,
   )
+  const opensAtSection = isSection || Boolean(linkSectionId)
   const sectionTarget =
-    isSection && anchorSummary?.parentId && anchorSummary.parentType
+    opensAtSection && anchorSummary?.parentId && anchorSummary.parentType
       ? {
           documentId: anchorSummary.parentId,
           documentType: anchorSummary.parentType,
@@ -89,7 +94,7 @@ export function ReferencePreviewInput(props: InputProps) {
             : undefined,
         }
       : null
-  const paneTarget = isSection ? sectionTarget : linkTarget
+  const paneTarget = opensAtSection ? sectionTarget : linkTarget
   const referencePaneOpen =
     paneTarget && hasPaneRouter
       ? isReferencePaneOpen(routerPanesState, groupIndex, paneTarget)
@@ -100,6 +105,16 @@ export function ReferencePreviewInput(props: InputProps) {
     // Sections show where they live: Page › Section
     preview = (
       <AnchorBreadcrumb summary={anchorSummary} linkedDocumentId={linkContext.linkedDocumentId} />
+    )
+  } else if (linkTarget && linkSectionId) {
+    preview = <AnchorBreadcrumb keep="page" summary={anchorSummary} />
+  } else if (linkTarget && linkFragment) {
+    preview = (
+      <AnchorBreadcrumb
+        fragment={linkFragment}
+        keep="page"
+        summary={{parentId: linkTarget.documentId, parentType: linkTarget.documentType}}
+      />
     )
   } else if (linkTarget) {
     preview = (
@@ -151,7 +166,7 @@ export function ReferencePreviewInput(props: InputProps) {
       {preview}
     </Button>
   )
-  if (isSection && sectionTarget && hasPaneRouter) {
+  if (opensAtSection && sectionTarget && hasPaneRouter) {
     target = (
       <ChildLink
         childId={sectionTarget.documentId}

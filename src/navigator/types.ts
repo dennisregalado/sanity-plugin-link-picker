@@ -30,6 +30,8 @@ export type SearchDocument = {
   section?: unknown
   parentType?: string
   sectionsField?: string
+  /** Link picker with section anchors: how many sections the document has */
+  sectionCount?: number
 }
 
 /** An item chosen in a picker navigator. */
@@ -39,6 +41,10 @@ export type NavigatorSelection = {
   reference?: string
   _type?: string
   _id?: string
+  /** A section picked on the selected document (`_id`), stored as the link's section anchor */
+  anchorId?: string
+  /** A custom fragment on the selected document (`#team`), stored as the link's anchor URL */
+  fragment?: string
 }
 
 /** Props shared by the link and anchor navigators. */
@@ -68,4 +74,6 @@ export type MenuItem = {
   sort?: DocumentBrowseSort
   /** Fields fetched per document in a document folder */
   projection?: string
+  /** A sections folder opened from a link picker: picking a section links to this document */
+  parent?: {_id: string; label?: string}
 }
