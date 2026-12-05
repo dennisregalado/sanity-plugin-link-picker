@@ -8,6 +8,8 @@ import {expect, type Locator, type Page, test} from '@playwright/test'
 import {mockContentLake} from './mock-api'
 
 const ANCHOR_PLACEHOLDER = 'Search sections or type #my-section'
+const LINK_PLACEHOLDER = 'Search or paste a link'
+const LABEL_PLACEHOLDER = 'e.g. Shop now'
 
 test.beforeEach(async ({page}) => {
   await mockContentLake(page)
@@ -58,12 +60,11 @@ test.describe('link input', () => {
 })
 
 test.describe('anchor input', () => {
-  test("inside a link to a page, lists that page's sections", async ({page}) => {
-    const link = await openDocument(page, '/anchors/structure/anchorDemo;anchor-picker', 'link')
-    await openPicker(link.getByPlaceholder(ANCHOR_PLACEHOLDER))
-    await expect(page.getByText('Sections on the linked page')).toBeVisible()
-    await expect(option(page, 'doc:anchor-page-about-s3')).toBeVisible()
-    await expect(option(page, 'doc:anchor-page-pricing-p2')).toHaveCount(0)
+  test("a link to a page shows its section in the page's card, not as a field", async ({page}) => {
+    const link = await openDocument(page, '/anchors/structure/anchorDemo;anchor-section', 'link')
+    await expect(link.getByText('About us')).toBeVisible()
+    await expect(link.getByText('#meet-the-team')).toBeVisible()
+    await expect(link.getByPlaceholder(ANCHOR_PLACEHOLDER)).toHaveCount(0)
   })
 
   test('standalone, browses documents with sections and picks one', async ({page}) => {
@@ -75,15 +76,120 @@ test.describe('anchor input', () => {
     await expect(page.getByText('#compare-plans').first()).toBeVisible()
   })
 
-  test('inside a link to a URL, only offers a typed fragment', async ({page}) => {
-    const link = await openDocument(page, '/anchors/structure/anchorDemo;anchor-url', 'link')
-    const input = link.getByPlaceholder(ANCHOR_PLACEHOLDER)
-    await openPicker(input)
-    await expect(page.getByText('This link goes to a URL.')).toBeVisible()
+  test('a link to a URL only shows the anchor field when it has an anchor', async ({page}) => {
+    const empty = await openDocument(page, '/anchors/structure/anchorDemo;anchor-url', 'link')
+    await expect(empty.getByPlaceholder(ANCHOR_PLACEHOLDER)).toHaveCount(0)
 
-    await input.fill('install')
-    await expect(option(page, 'link:#install')).toBeVisible()
+    const link = await openDocument(
+      page,
+      '/anchors/structure/anchorDemo;anchor-url-fragment',
+      'link',
+    )
+    await expect(link.locator('input[value="#install"]')).toBeVisible()
+  })
+})
+
+test.describe('link picker with section anchors', () => {
+  const EMPTY = '/anchors/structure/anchorDemo;anchor-empty'
+
+  /** Opens the empty link's picker at the Pages folder. */
+  async function openPages(page: Page): Promise<{link: Locator; input: Locator}> {
+    const link = await openDocument(page, EMPTY, 'link')
+    const input = link.getByPlaceholder(LINK_PLACEHOLDER)
+    await openPicker(input)
+    await option(page, 'folder:Pages').click()
+    return {link, input}
+  }
+
+  test('pages show their section count, and # without sections', async ({page}) => {
+    await openPages(page)
+    await expect(option(page, 'sections:page-about')).toContainText('3')
+    await expect(option(page, 'sections:page-pricing')).toContainText('2')
+    await expect(option(page, 'sections:page-contact')).toHaveAttribute(
+      'aria-label',
+      'Add a custom anchor',
+    )
+  })
+
+  test("picks a section from a page's count and shows it in the card", async ({page}) => {
+    const {link} = await openPages(page)
+    await option(page, 'sections:page-about').click()
+    await expect(page.getByText('Type to search these sections')).toBeVisible()
+    await option(page, 'doc:anchor-page-about-s3').click()
+
+    await expect(link.getByText('About us')).toBeVisible()
+    await expect(link.getByText('#meet-the-team')).toBeVisible()
+    await expect(link.getByPlaceholder(LABEL_PLACEHOLDER)).toHaveValue('About us')
+    await expect(link.getByPlaceholder(ANCHOR_PLACEHOLDER)).toHaveCount(0)
+  })
+
+  test('adds a custom anchor on a page without sections with Enter', async ({page}) => {
+    const {link, input} = await openPages(page)
+    await option(page, 'sections:page-contact').click()
+    await expect(page.getByText('No sections yet.')).toBeVisible()
+
+    await input.fill('#team')
+    await expect(option(page, 'link:#team')).toHaveText('Use "#team"')
+    await input.press('Enter')
+    await expect(link.getByText('Contact')).toBeVisible()
+    await expect(link.getByText('#team')).toBeVisible()
+  })
+
+  test('reaches the section count with the keyboard', async ({page}) => {
+    const {input} = await openPages(page)
+    const target = encodeURIComponent('sections:page-about')
+    // Each key press depends on where the previous one left the highlight
+    for (let step = 0; step < 15; step++) {
+      // oxlint-disable-next-line no-await-in-loop
+      if ((await input.getAttribute('aria-activedescendant'))?.endsWith(target)) break
+      // oxlint-disable-next-line no-await-in-loop
+      await input.press('ArrowDown')
+    }
+    await expect(input).toHaveAttribute('aria-activedescendant', new RegExp(`${target}$`))
+    await input.press('Enter')
+    await expect(page.getByText('Type to search these sections')).toBeVisible()
+  })
+
+  test('a bare #fragment links to a section on the current page', async ({page}) => {
+    const link = await openDocument(page, EMPTY, 'link')
+    const input = link.getByPlaceholder(LINK_PLACEHOLDER)
+    await openPicker(input)
+    await input.fill('#team')
+    await expect(option(page, 'link:#team')).toHaveText('Use "#team" on this page')
     await expect(page.locator('[data-option-key^="doc:"]')).toHaveCount(0)
+    await input.press('Enter')
+    await expect(input).toHaveValue('#team')
+  })
+
+  test('a pasted site URL becomes a reference with its section', async ({page}) => {
+    const link = await openDocument(page, EMPTY, 'link')
+    const input = link.getByPlaceholder(LINK_PLACEHOLDER)
+    await input.fill('https://example.com/pages/about#our-story')
+    await input.press('Enter')
+
+    await expect(link.getByText('About us')).toBeVisible()
+    await expect(link.getByText('#our-story')).toBeVisible()
+    await expect(link.getByPlaceholder(LABEL_PLACEHOLDER)).toHaveValue('About us')
+  })
+
+  test('replaces a filled-in label, and keeps a typed one', async ({page}) => {
+    const {link} = await openPages(page)
+    const label = link.getByPlaceholder(LABEL_PLACEHOLDER)
+    const replace = link.getByRole('button', {name: 'Replace reference'})
+
+    await option(page, 'doc:page-about').click()
+    await expect(label).toHaveValue('About us')
+
+    // Replace reopens the picker where it was, in Pages
+    await replace.click()
+    await option(page, 'doc:page-pricing').click()
+    await expect(label).toHaveValue('Pricing')
+
+    await label.fill('Read more')
+    await replace.click()
+    await option(page, 'doc:page-contact').click()
+    await expect(link.getByText('Contact')).toBeVisible()
+    await expect(label).toHaveValue('Read more')
   })
 })
 
@@ -99,6 +205,8 @@ test.describe('validation', () => {
 
   test("warns about a section that isn't on the link's page", async ({page}) => {
     const link = await openDocument(page, '/anchors/structure/anchorDemo;anchor-other-page', 'link')
+    // The card names the page the link goes to; the section shows in the anchor field below
+    await expect(link.getByRole('link', {name: /About us/})).toBeVisible()
     await expectWarning(page, link, 0, "This section isn't on the page this link goes to")
   })
 

@@ -21,6 +21,13 @@ const routes = [
   documents('Collections', 'collection'),
 ]
 
+// The anchors workspace also turns pasted site URLs into references
+const anchorRoutes = routes.map((entry) =>
+  entry.type === 'documents' && entry.documentType === 'page'
+    ? documents('Pages', 'page', {path: '/pages/:slug'})
+    : entry,
+)
+
 const shared = {projectId, dataset, schema: {types: schemaTypes}}
 
 export default defineConfig([
@@ -54,8 +61,9 @@ export default defineConfig([
     schema: {types: anchorSchemaTypes},
     plugins: [
       structureTool(),
-      linkPicker(routes, {
+      linkPicker(anchorRoutes, {
         anchors: {documentTypes: ['page']},
+        origins: ['https://example.com'],
         fields: [defineField({name: 'parameters', title: 'Parameters', type: 'string'})],
       }),
     ],

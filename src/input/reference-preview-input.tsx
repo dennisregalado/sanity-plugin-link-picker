@@ -83,7 +83,13 @@ export function ReferencePreviewInput(props: InputProps) {
     isSection ? documentId : linkSectionId,
     linkContext.sectionsField,
   )
-  const opensAtSection = isSection || Boolean(linkSectionId)
+  // A section on another page (written through the API) isn't shown as this page's: the card
+  // shows the linked page, and the anchor field shows below with its warning
+  const sectionOnOtherPage = Boolean(
+    linkSectionId && anchorSummary?.parentId && anchorSummary.parentId !== documentId,
+  )
+  const showsLinkSection = Boolean(linkSectionId) && !sectionOnOtherPage
+  const opensAtSection = isSection || showsLinkSection
   const sectionTarget =
     opensAtSection && anchorSummary?.parentId && anchorSummary.parentType
       ? {
@@ -106,7 +112,7 @@ export function ReferencePreviewInput(props: InputProps) {
     preview = (
       <AnchorBreadcrumb summary={anchorSummary} linkedDocumentId={linkContext.linkedDocumentId} />
     )
-  } else if (linkTarget && linkSectionId) {
+  } else if (linkTarget && showsLinkSection) {
     preview = <AnchorBreadcrumb keep="page" summary={anchorSummary} />
   } else if (linkTarget && linkFragment) {
     preview = (

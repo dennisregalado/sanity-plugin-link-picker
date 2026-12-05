@@ -1,11 +1,11 @@
 import {Box, Grid, Stack} from '@sanity/ui'
 import {useCallback, useEffect, useMemo, useRef} from 'react'
-import {unset, useTranslation} from 'sanity'
+import {type ObjectMember, unset, useTranslation} from 'sanity'
 
 import {getSystemLinkType, normalizeLinkHref} from '../href'
 import {linkPickerLocaleNamespace} from '../i18n'
 import {VisualEditorNavigator, getSystemLinkIcon, normalizeLinkIcon} from '../navigator'
-import {buildSelectionPatches, type LinkSelection} from '../patches'
+import {buildSelectionPatches, getPublishedDocumentId, type LinkSelection} from '../patches'
 import {
   applyReferenceTypes,
   getFlattenedLinkRoutes,
@@ -16,7 +16,7 @@ import {
   type LinksPluginProps,
 } from '../routes'
 import type {LinkInputProps} from '../types'
-import {useCurrentTargetTitle, useResolveInternalLink} from './internal-link'
+import {useCurrentTargetTitle, useGetDocumentTitle, useResolveInternalLink} from './internal-link'
 import {getMemberFieldName, withInputComponent} from './members'
 import {LinkPreset, PickerField, PickerNavigatorProps} from './picker-field'
 import {ReferencePreviewInput} from './reference-preview-input'
@@ -35,6 +35,13 @@ function resolveRoutes(routes: RouteConfig): LinkRouteDefinition[] {
 }
 
 const BUILT_IN_FIELD_NAMES = new Set(['label', 'url', 'reference'])
+
+/** Whether a member, or a field inside it, has validation markers (warnings land on `reference`). */
+function hasNestedValidation(member: ObjectMember): boolean {
+  if (member.kind !== 'field') return false
+  const node: {validation: unknown[]; members?: ObjectMember[]} = member.field
+  return node.validation.length > 0 || (node.members ?? []).some(hasNestedValidation)
+}
 
 // Label and URL/reference sit side by side, and stack once the field itself (not the window) is
 // too narrow for both, e.g. in a split pane or inside an array item.
@@ -90,11 +97,12 @@ export function LinkInput(props: LinkInputProps) {
   }, [members])
 
   // The built-in `anchor` field and fields added through `linkPicker(routes, {fields})`, plus any
-  // fieldsets/decorations. With a reference, the anchor is shown in its card instead.
+  // fieldsets/decorations. With a reference, the anchor is shown in its card instead, unless it
+  // has a warning to show (a section on another page, written through the API or before).
   const extraMembers = useMemo(() => {
     return members.filter((member) => {
       const fieldName = getMemberFieldName(member)
-      if (fieldName === 'anchor' && hasReference) return false
+      if (fieldName === 'anchor' && hasReference && !hasNestedValidation(member)) return false
       return !fieldName || !BUILT_IN_FIELD_NAMES.has(fieldName)
     })
   }, [hasReference, members])
@@ -143,12 +151,34 @@ export function LinkInput(props: LinkInputProps) {
     [applySelection, resolveInternalLink],
   )
 
+  // A row picked before its preview loaded has no title yet: fill the label once it's known, by
+  // the same rule (only when empty, or still the previous target's title)
+  const getDocumentTitle = useGetDocumentTitle()
+  const fillLabelLater = useCallback(
+    (documentId: string) => {
+      const previousTitle = latest.current.currentTitle ?? lastTitle.current
+      void getDocumentTitle(documentId).then((title) => {
+        const current = latest.current.value
+        const stillLinked = current?.reference?._ref === getPublishedDocumentId(documentId)
+        if (!title || !stillLinked) return undefined
+        onChange(
+          buildSelectionPatches(schemaType.name, {label: title}, current, {previousTitle}).filter(
+            (patch) => patch.path[0] === 'label',
+          ),
+        )
+        return undefined
+      })
+    },
+    [getDocumentTitle, onChange, schemaType.name],
+  )
+
   const handleSelect = useCallback(
     (selected: LinkSelection) => {
       applySelection(selected)
       if (selected.href && !selected._id) handleCommitHref(selected.href)
+      if (selected._id && !selected.label) fillLabelLater(selected._id)
     },
-    [applySelection, handleCommitHref],
+    [applySelection, fillLabelLater, handleCommitHref],
   )
 
   // The anchor is part of the card being replaced: a section or custom fragment on the old page

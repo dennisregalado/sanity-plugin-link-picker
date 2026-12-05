@@ -112,6 +112,32 @@ export function useResolveInternalLink({
   )
 }
 
+/** Reads a document's preview title by id, in the current perspective. */
+export function useGetDocumentTitle() {
+  const schema = useSchema()
+  const previewStore = useDocumentPreviewStore()
+  const {perspectiveStack} = usePerspective()
+
+  return useCallback(
+    (documentId: string): Promise<string | undefined> =>
+      new Promise<string | null | undefined>((resolve) => {
+        let subscription: {unsubscribe: () => void} | undefined
+        subscription = previewStore
+          .observeDocumentTypeFromId(documentId, undefined, perspectiveStack)
+          .subscribe((type) => {
+            resolve(type)
+            queueMicrotask(() => subscription?.unsubscribe())
+          })
+      }).then((type) => {
+        const schemaType = type ? schema.get(type) : undefined
+        return schemaType
+          ? getPreviewTitle(previewStore, documentId, schemaType, perspectiveStack)
+          : undefined
+      }),
+    [perspectiveStack, previewStore, schema],
+  )
+}
+
 /**
  * The title of what a link points to now: its preset route's title, or the linked document's
  * preview title. A label equal to it was filled in by the picker, not typed.
