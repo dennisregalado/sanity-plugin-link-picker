@@ -84,6 +84,12 @@ export interface LinkFieldPluginOptions {
    * type, and adds an `anchor` field to `link` (after `reference`, before custom `fields`).
    */
   anchors?: AnchorPluginOptions
+
+  /**
+   * Your site's origins, for example `['https://example.com']`. A pasted URL on one of them is
+   * stored as a path, and as a reference when it matches a document route's `path`.
+   */
+  origins?: string[]
 }
 
 /**
@@ -116,6 +122,8 @@ export type LinkSchemaType = Omit<ObjectSchemaType, 'options'> & {
 export type LinkInputProps = ObjectInputProps<LinkValue, LinkSchemaType> & {
   pluginOptions?: {
     routes?: LinkRouteDefinition[] | LinksPluginProps
+    anchors?: AnchorPluginOptions
+    origins?: string[]
   }
 }
 

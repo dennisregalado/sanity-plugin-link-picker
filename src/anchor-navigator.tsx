@@ -24,7 +24,6 @@ import {
   EmptyFolderState,
   Folder,
   formatResultCount,
-  type MenuItem,
   NAVIGATOR_MAX_HEIGHT,
   NavigationProvider,
   NavigatorFrame,
@@ -39,6 +38,7 @@ import {
   useNavigation,
   useOptionProps,
 } from './navigator'
+import {getSectionsFolder} from './navigator/sections'
 import {getSectionAnchorProjection} from './section-preview'
 
 /** Where the anchor field is, which decides what the picker offers. */
@@ -93,21 +93,7 @@ export function getTypedAnchorResult(
   return {type: 'link', href, label, title: label}
 }
 
-/** A folder listing one document's sections, in page order. */
-export function getSectionsFolder(
-  document: {_id: string; label?: string},
-  sectionsField?: string,
-): MenuItem {
-  return {
-    type: 'folder',
-    label: document.label ?? document._id,
-    documentType: SECTION_ANCHOR_TYPE,
-    filter: 'parent._ref == $anchorParentId',
-    filterParams: {anchorParentId: getPublishedDocumentId(document._id)},
-    sort: 'order',
-    projection: getSectionAnchorProjection(sectionsField),
-  }
-}
+export {getSectionsFolder}
 
 export function AnchorNavigator({
   onClose,

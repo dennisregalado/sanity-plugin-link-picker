@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] - 2026-12-04
+
+### Added
+
+- Documents with sections show their count in the link picker. Clicking it lists the sections;
+  picking one links to the document with that section as its anchor. Documents without sections
+  yet show `#`. Typing there searches the sections, or adds what you typed as a custom anchor on
+  that document (`Use "#team"`, also picked by Enter).
+- A bare `#fragment` typed into a link offers `Use "#team" on this page`.
+- `documents(title, type, {path, slug})` and `linkPicker(routes, {origins})`: a pasted or typed
+  URL on your site that matches a document route's `path` (for example `/pages/:slug`) is stored
+  as a reference to that document, with its `#fragment` as the section anchor (or a custom one).
+  Other URLs on `origins` are stored as paths; URLs with a query string stay URLs.
+- Cut-off link cards show their full text in a Studio tooltip.
+
+### Changed
+
+- A link's anchor shows in its document's card (`Page › Section #slug` or `Page › #fragment`)
+  instead of a separate field. Replacing the document replaces the anchor too. The anchor field
+  only shows on its own for a link with an anchor but no document, or with a warning (a section
+  on another page).
+- Picking a route or document only fills the label when it's empty, or still the title of what
+  the link pointed to before. A label you typed is kept; it used to be replaced.
+
 ## [2.5.1] - 2026-11-30
 
 ### Changed

@@ -70,6 +70,17 @@ function buildDataset(): Doc[] {
     },
     anchorDemo('anchor-picker', 'Pick an anchor', {label: 'About', reference: ref('page-about')}),
     anchorDemo('anchor-url', 'Link to a URL', {label: 'Docs', url: 'https://example.com/docs'}),
+    anchorDemo('anchor-url-fragment', 'URL with a fragment', {
+      label: 'Docs',
+      url: 'https://example.com/docs',
+      anchor: {_type: 'anchor', url: '#install'},
+    }),
+    anchorDemo('anchor-empty', 'Empty link', {}),
+    anchorDemo('anchor-section', 'Section on its page', {
+      label: 'About',
+      reference: ref('page-about'),
+      anchor: {_type: 'anchor', reference: ref('anchor-page-about-s3')},
+    }),
     anchorDemo('anchor-other-page', 'Section on another page', {
       label: 'About',
       reference: ref('page-about'),

@@ -1,6 +1,7 @@
 import React, {useCallback, useMemo, useState, createContext, useContext} from 'react'
 
 import {VIRTUAL_ROW_ESTIMATE_SIZE} from './constants'
+import type {NavigatorSections} from './sections'
 import type {MenuItem, NavigatorSelection} from './types'
 
 /** Element id of a picker option, referenced by the input's aria-activedescendant. */
@@ -28,6 +29,8 @@ type NavigationContextType = {
   onClose?: () => void
   activeOption: string | null
   optionIdPrefix: string
+  /** Link picker with section anchors: document rows of these types offer their sections */
+  sections?: NavigatorSections
 }
 
 const NavigationContext = createContext<NavigationContextType | null>(null)
@@ -67,8 +70,10 @@ export function NavigationProvider({
   onNavigate,
   activeOption,
   optionIdPrefix,
+  sections,
 }: {
   children: React.ReactNode
+  sections?: NavigatorSections
   onClose?: () => void
   onNavigate?: () => void
   activeOption: string | null
@@ -99,8 +104,18 @@ export function NavigationProvider({
       onClose,
       activeOption,
       optionIdPrefix,
+      sections,
     }),
-    [activeOption, navigationStack, onClose, onSelect, optionIdPrefix, popFolder, pushFolder],
+    [
+      activeOption,
+      navigationStack,
+      onClose,
+      onSelect,
+      optionIdPrefix,
+      popFolder,
+      pushFolder,
+      sections,
+    ],
   )
 
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>

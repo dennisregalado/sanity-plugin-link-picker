@@ -12,6 +12,7 @@ import {
 import type {
   AnchorInputProps,
   AnchorPluginOptions,
+  AnchorValue,
   LinkFieldPluginOptions,
   LinkInputProps,
 } from './types'
@@ -57,9 +58,9 @@ export function createLinkType(
   routes: LinkRouteDefinition[] | LinksPluginProps,
   options: LinkFieldPluginOptions,
 ) {
-  const {icon, preview, fields = [], anchors} = options
+  const {icon, preview, fields = [], anchors, origins} = options
   const referenceTypes = getReferenceTypesFromRoutes(resolveRoutes(routes))
-  const pluginOptions = {routes}
+  const pluginOptions = {routes, anchors, origins}
 
   return defineType({
     name: 'link',
@@ -115,6 +116,8 @@ export function createLinkType(
               name: 'anchor',
               title: 'Anchor',
               type: 'anchor',
+              // Only shown to review or clear an anchor the link already has
+              hidden: ({value}: {value?: AnchorValue}) => !value?.url && !value?.reference,
               validation: (rule) => rule.custom(validateLinkAnchor).warning(),
             }),
           ]

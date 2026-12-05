@@ -1,11 +1,11 @@
 import {Box, Grid, Stack} from '@sanity/ui'
-import {useCallback, useEffect, useMemo} from 'react'
-import {unset, useTranslation} from 'sanity'
+import {useCallback, useEffect, useMemo, useRef} from 'react'
+import {type ObjectMember, unset, useTranslation} from 'sanity'
 
 import {getSystemLinkType, normalizeLinkHref} from '../href'
 import {linkPickerLocaleNamespace} from '../i18n'
 import {VisualEditorNavigator, getSystemLinkIcon, normalizeLinkIcon} from '../navigator'
-import {buildSelectionPatches, type LinkSelection} from '../patches'
+import {buildSelectionPatches, getPublishedDocumentId, type LinkSelection} from '../patches'
 import {
   applyReferenceTypes,
   getFlattenedLinkRoutes,
@@ -16,6 +16,7 @@ import {
   type LinksPluginProps,
 } from '../routes'
 import type {LinkInputProps} from '../types'
+import {useCurrentTargetTitle, useGetDocumentTitle, useResolveInternalLink} from './internal-link'
 import {getMemberFieldName, withInputComponent} from './members'
 import {LinkPreset, PickerField, PickerNavigatorProps} from './picker-field'
 import {ReferencePreviewInput} from './reference-preview-input'
@@ -34,6 +35,13 @@ function resolveRoutes(routes: RouteConfig): LinkRouteDefinition[] {
 }
 
 const BUILT_IN_FIELD_NAMES = new Set(['label', 'url', 'reference'])
+
+/** Whether a member, or a field inside it, has validation markers (warnings land on `reference`). */
+function hasNestedValidation(member: ObjectMember): boolean {
+  if (member.kind !== 'field') return false
+  const node: {validation: unknown[]; members?: ObjectMember[]} = member.field
+  return node.validation.length > 0 || (node.members ?? []).some(hasNestedValidation)
+}
 
 // Label and URL/reference sit side by side, and stack once the field itself (not the window) is
 // too narrow for both, e.g. in a split pane or inside an array item.
@@ -89,24 +97,95 @@ export function LinkInput(props: LinkInputProps) {
   }, [members])
 
   // The built-in `anchor` field and fields added through `linkPicker(routes, {fields})`, plus any
-  // fieldsets/decorations.
+  // fieldsets/decorations. With a reference, the anchor is shown in its card instead, unless it
+  // has a warning to show (a section on another page, written through the API or before).
   const extraMembers = useMemo(() => {
     return members.filter((member) => {
       const fieldName = getMemberFieldName(member)
+      if (fieldName === 'anchor' && hasReference && !hasNestedValidation(member)) return false
       return !fieldName || !BUILT_IN_FIELD_NAMES.has(fieldName)
     })
-  }, [members])
+  }, [hasReference, members])
 
-  const handleSelect = useCallback(
-    (selected: LinkSelection) => onChange(buildSelectionPatches(schemaType.name, selected, value)),
-    [onChange, schemaType.name, value],
+  const anchorReference = value?.anchor?.reference?._ref
+  const anchorUrl = value?.anchor?.url ?? undefined
+  const linkAnchor = useMemo(
+    () => (anchorReference || anchorUrl ? {reference: anchorReference, url: anchorUrl} : undefined),
+    [anchorReference, anchorUrl],
   )
 
-  // The link no longer points at the page its section anchor is on
-  const hasSectionAnchor = Boolean(value?.anchor?.reference)
+  // A label equal to this title was filled in by the picker, so the next selection replaces it
+  const currentTitle = useCurrentTargetTitle(value, flattenedRoutes)
+  const latest = useRef({value, currentTitle})
+  // Replace clears the reference before the next pick, so remember the title it had
+  const lastTitle = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    latest.current = {value, currentTitle}
+    if (currentTitle !== undefined) lastTitle.current = currentTitle
+  }, [value, currentTitle])
+
+  const applySelection = useCallback(
+    (selected: LinkSelection) =>
+      onChange(
+        buildSelectionPatches(schemaType.name, selected, latest.current.value, {
+          previousTitle: latest.current.currentTitle ?? lastTitle.current,
+        }),
+      ),
+    [onChange, schemaType.name],
+  )
+
+  // A link on your own site becomes a path, or a reference to the document at that path
+  const resolveInternalLink = useResolveInternalLink({
+    routes,
+    origins: props.pluginOptions?.origins,
+    anchors: props.pluginOptions?.anchors,
+  })
+  const handleCommitHref = useCallback(
+    (href: string) => {
+      void resolveInternalLink(href).then((resolved) => {
+        // Skip if the URL was changed again while resolving
+        if (resolved && latest.current.value?.url === href) applySelection(resolved)
+        return undefined
+      })
+    },
+    [applySelection, resolveInternalLink],
+  )
+
+  // A row picked before its preview loaded has no title yet: fill the label once it's known, by
+  // the same rule (only when empty, or still the previous target's title)
+  const getDocumentTitle = useGetDocumentTitle()
+  const fillLabelLater = useCallback(
+    (documentId: string) => {
+      const previousTitle = latest.current.currentTitle ?? lastTitle.current
+      void getDocumentTitle(documentId).then((title) => {
+        const current = latest.current.value
+        const stillLinked = current?.reference?._ref === getPublishedDocumentId(documentId)
+        if (!title || !stillLinked) return undefined
+        onChange(
+          buildSelectionPatches(schemaType.name, {label: title}, current, {previousTitle}).filter(
+            (patch) => patch.path[0] === 'label',
+          ),
+        )
+        return undefined
+      })
+    },
+    [getDocumentTitle, onChange, schemaType.name],
+  )
+
+  const handleSelect = useCallback(
+    (selected: LinkSelection) => {
+      applySelection(selected)
+      if (selected.href && !selected._id) handleCommitHref(selected.href)
+      if (selected._id && !selected.label) fillLabelLater(selected._id)
+    },
+    [applySelection, fillLabelLater, handleCommitHref],
+  )
+
+  // The anchor is part of the card being replaced: a section or custom fragment on the old page
+  const hasAnchor = Boolean(linkAnchor)
   const handleReplaceReference = useCallback(() => {
-    if (hasSectionAnchor) onChange(unset(['anchor', 'reference']))
-  }, [hasSectionAnchor, onChange])
+    if (hasAnchor) onChange(unset(['anchor']))
+  }, [hasAnchor, onChange])
 
   // Shown as a card instead of the text input when not editing: a preset route's path shows as
   // that route; any other valid email or phone link shows its address or number
@@ -140,11 +219,18 @@ export function LinkInput(props: LinkInputProps) {
     [flattenedRoutes],
   )
 
+  // With section anchors, documents that have sections can be opened to link to a section
+  const anchors = props.pluginOptions?.anchors
+  const sections = useMemo(
+    () => (anchors ? {documentTypes: anchors.documentTypes, field: anchors.field} : undefined),
+    [anchors],
+  )
+
   const renderNavigator = useCallback(
     (navigatorProps: PickerNavigatorProps) => (
-      <VisualEditorNavigator {...navigatorProps} routes={routes} />
+      <VisualEditorNavigator {...navigatorProps} routes={routes} sections={sections} />
     ),
-    [routes],
+    [routes, sections],
   )
 
   return (
@@ -154,6 +240,8 @@ export function LinkInput(props: LinkInputProps) {
       onPathFocus={onPathFocus}
       onReplaceReference={handleReplaceReference}
       onSelect={handleSelect}
+      onCommitHref={handleCommitHref}
+      linkAnchor={linkAnchor}
       renderNavigator={renderNavigator}
       normalizeHref={normalizeLinkHref}
       getPreset={getPreset}

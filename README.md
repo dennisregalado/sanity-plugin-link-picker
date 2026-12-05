@@ -201,18 +201,18 @@ defineField({
 })
 ```
 
-Document routes control which reference types the picker can select. Static routes write to `url`; document selections write to `reference`. Selecting an item patches only `label`, `url` and `reference`: custom fields are left alone, and a label you've typed is only replaced when the selected route or document has a title.
+Document routes control which reference types the picker can select. Static routes write to `url`; document selections write to `reference`. Selecting an item patches only `label`, `url` and `reference`: custom fields are left alone. The label is filled with the selected route's or document's title when it's empty, or when it's still the title of what the link pointed to before; a label you've typed is kept.
 
 Searching uses the Studio's current perspective, so drafts, published documents and content releases are all found, and references always store the published document id.
 
 ### Route helpers
 
-| Helper                                     | Arguments                                                | Description                                                                                                                                                                      |
-| ------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `route(title, path, options?)`             | `options.icon`                                           | A static path. Selecting it stores `path` in `url` and `title` in `label`.                                                                                                       |
-| `group(title, routes, options?)`           | `options.icon`                                           | A labelled section of routes. Groups can nest.                                                                                                                                   |
-| `documents(title, documentType, options?)` | `options.icon`, `options.filter`, `options.filterParams` | A browsable, searchable folder of documents, newest first. `filter` is a GROQ expression, for example `'defined(slug.current)'`. Selecting a document stores a weak `reference`. |
-| `defineLinkMenu(routes)`                   |                                                          | Returns `{routes}` and warns in development about paths that don't start with `/`. Can be passed to `linkPicker()` or `options.routes`.                                          |
+| Helper                                     | Arguments                                                                                | Description                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `route(title, path, options?)`             | `options.icon`                                                                           | A static path. Selecting it stores `path` in `url` and `title` in `label`.                                                                                                                                                                                                                                                                                                                              |
+| `group(title, routes, options?)`           | `options.icon`                                                                           | A labelled section of routes. Groups can nest.                                                                                                                                                                                                                                                                                                                                                          |
+| `documents(title, documentType, options?)` | `options.icon`, `options.filter`, `options.filterParams`, `options.path`, `options.slug` | A browsable, searchable folder of documents, newest first. `filter` is a GROQ expression, for example `'defined(slug.current)'`. Selecting a document stores a weak `reference`. `path` is the documents' URL with `:slug`, for example `'/pages/:slug'`: a pasted or typed link that matches it is stored as a reference instead (`slug` is the GROQ expression for the slug, default `slug.current`). |
+| `defineLinkMenu(routes)`                   |                                                                                          | Returns `{routes}` and warns in development about paths that don't start with `/`. Can be passed to `linkPicker()` or `options.routes`.                                                                                                                                                                                                                                                                 |
 
 Icons can be any component (for example from `@sanity/icons`), a React element, or a string such as an emoji.
 
@@ -248,13 +248,14 @@ Keep the default fields stable when possible. Most projects can model extra fron
 
 `linkPicker(routes?, options?)`
 
-| Argument / option | Type                                        | Default                         | Description                                                                                                                   |
-| ----------------- | ------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `routes`          | `LinkRouteDefinition[] \| LinksPluginProps` | `[]`                            | Routes, groups and document folders shown in the picker. Document folder types become the `reference` field's accepted types. |
-| `options.fields`  | `FieldDefinition[]`                         | `[]`                            | Extra fields appended after `label`, `url` and `reference`.                                                                   |
-| `options.icon`    | component or element                        | none                            | Icon for the `link` type, shown in array item previews.                                                                       |
-| `options.preview` | `PreviewConfig`                             | label as title, URL as subtitle | Preview configuration for the `link` type.                                                                                    |
-| `options.anchors` | `{documentTypes: string[], field?: string}` | none                            | Enables [section anchors](#section-anchors) for documents of these types. `field` is the sections array (default `sections`). |
+| Argument / option | Type                                        | Default                         | Description                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`          | `LinkRouteDefinition[] \| LinksPluginProps` | `[]`                            | Routes, groups and document folders shown in the picker. Document folder types become the `reference` field's accepted types.                                                                                                                              |
+| `options.fields`  | `FieldDefinition[]`                         | `[]`                            | Extra fields appended after `label`, `url` and `reference`.                                                                                                                                                                                                |
+| `options.icon`    | component or element                        | none                            | Icon for the `link` type, shown in array item previews.                                                                                                                                                                                                    |
+| `options.preview` | `PreviewConfig`                             | label as title, URL as subtitle | Preview configuration for the `link` type.                                                                                                                                                                                                                 |
+| `options.anchors` | `{documentTypes: string[], field?: string}` | none                            | Enables [section anchors](#section-anchors) for documents of these types. `field` is the sections array (default `sections`).                                                                                                                              |
+| `options.origins` | `string[]`                                  | none                            | Your site's origins, for example `['https://example.com']`. A pasted URL on one of them is stored as a path, and as a reference when it matches a document route's `path`; its `#fragment` becomes the section anchor. URLs with a query string stay URLs. |
 
 Field options (`options` on a `type: 'link'` field):
 
@@ -277,7 +278,7 @@ linkPicker([documents('Pages', 'page')], {
 This registers:
 
 - an `anchor` field type, `{url, reference}`, the same shape as a link: `url` holds a custom fragment like `#my-section`, `reference` a weak reference to a section;
-- an `anchor` field on `link`, after `reference` and before your custom `fields`;
+- an `anchor` field on `link`, after `reference` and before your custom `fields`. Editors set it from the link picker; the field itself only shows for a link with an anchor but no document;
 - a read-only `sectionAnchor` document type, one document per section, written by a Sanity Function (below).
 
 ```ts
@@ -288,6 +289,9 @@ defineField({name: 'jumpTo', title: 'Jump to', type: 'anchor'})
 
 - **In a link that points at a document**, the picker goes straight to that document's sections. The anchor can only be on the linked page, so there's no page to choose. Typing searches those sections.
 - **In a link to a URL**, or to a document type without sections, there's nothing to pick: the picker says so, and offers what you type as a custom fragment.
+- **In the link picker**, a document with sections shows their count next to it (one without sections yet shows `#`, for a custom anchor). Click the count to list its sections; picking one links to the document with that section as the anchor. Typing there searches those sections, or adds what you typed as a custom anchor on that page (`Use "#team"`, also picked by Enter).
+- **A link to a document** shows its anchor in the document's card, `Page › Section #slug` or `Page › #fragment`, instead of a separate field. Replacing the document replaces the anchor too. The `anchor` field is only shown on its own for a link that has an anchor but no document.
+- **A bare fragment** typed into a link, such as `#team`, links to that section on the page the link is on (`Use "#team" on this page`).
 - **Anywhere else** (a standalone `anchor` field, or a link with no target), the picker lists every document that has sections, with the current document first. Click a document to see its sections in page order. Typing searches all sections.
 
 The typed text is always offered as a custom fragment (`team` becomes `#team`). A selected section shows as a breadcrumb, `Page › Section #slug`. Inside a link to that page, where the page is already shown next to it, it's just `Section #slug`.

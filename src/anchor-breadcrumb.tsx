@@ -10,6 +10,7 @@ import {API_VERSION} from './constants'
 import {linkPickerLocaleNamespace} from './i18n'
 import {MutedPreview, usePreviewTitle} from './navigator'
 import {getSectionFields, useSectionPreview} from './section-preview'
+import {TooltipPath, TruncatedText} from './truncated-text'
 
 export type AnchorSummary = {
   sectionKey?: string
@@ -102,7 +103,17 @@ const SEPARATOR: React.CSSProperties = {
 export function AnchorBreadcrumb({
   summary,
   linkedDocumentId,
+  fragment,
+  keep = 'section',
 }: {
+  /** A custom `#fragment` on the page in `summary` instead of a section: `Page › #fragment` */
+  fragment?: string
+  /**
+   * Which part keeps its text when the line is too long. `section` (default) is for anchor
+   * fields, where the section was picked; `page` is for a link's card, where the page is the
+   * target and the section a detail.
+   */
+  keep?: 'section' | 'page'
   /** From {@link useAnchorSummary} */
   summary: AnchorSummary | null | undefined
   /**
@@ -138,9 +149,13 @@ export function AnchorBreadcrumb({
     )
   }
 
-  const hash = summary.slug ? `#${summary.slug}` : undefined
+  const hash = fragment ?? (summary.slug ? `#${summary.slug}` : undefined)
   const onLinkedPage = Boolean(linkedDocumentId && summary.parentId === linkedDocumentId)
-  const sectionTitle = sectionPreview?.title || summary.title || t('anchor.untitled')
+  const keepPage = keep === 'page' && !onLinkedPage
+  // A custom fragment has no section, only the hash
+  const sectionTitle = fragment
+    ? undefined
+    : sectionPreview?.title || summary.title || t('anchor.untitled')
 
   // One line that never wraps. Full path when it fits; when it doesn't, the page shrinks first
   // (down to "…"), then the slug, and last the section, the part that was picked.
@@ -154,15 +169,21 @@ export function AnchorBreadcrumb({
         layout="compact"
         media={onLinkedPage ? sectionPreview?.media : undefined}
         title={
-          <span
+          <TruncatedText
             style={ROW}
-            title={[onLinkedPage ? null : parentTitle, sectionTitle, hash]
-              .filter(Boolean)
-              .join(' › ')}
+            tooltip={
+              <TooltipPath parts={[onLinkedPage ? null : parentTitle, sectionTitle, hash]} />
+            }
           >
             {onLinkedPage ? null : (
               <>
-                <span style={{...PART, ...MUTED, flexShrink: 1, minWidth: '1.5em'}}>
+                <span
+                  style={
+                    keepPage
+                      ? {...PART, flexShrink: 0, maxWidth: '70%'}
+                      : {...PART, ...MUTED, flexShrink: 1, minWidth: '1.5em'}
+                  }
+                >
                   {parentTitle || t('anchor.untitled')}
                 </span>
                 <span style={SEPARATOR}>
@@ -172,11 +193,21 @@ export function AnchorBreadcrumb({
             )}
             {/* Section and slug never shrink for the page. The group is capped so the page keeps
                 room for "…", and only then does the slug, and last the section, truncate. */}
-            <span style={{...GROUP, maxWidth: onLinkedPage ? '100%' : 'calc(100% - 3em)'}}>
-              <span style={{...PART, flexShrink: 0, maxWidth: '100%'}}>{sectionTitle}</span>
+            <span
+              style={
+                keepPage
+                  ? {...GROUP, ...MUTED, flexShrink: 1}
+                  : {...GROUP, maxWidth: onLinkedPage ? '100%' : 'calc(100% - 3em)'}
+              }
+            >
+              {sectionTitle ? (
+                <span style={{...PART, flexShrink: keepPage ? 1 : 0, maxWidth: '100%'}}>
+                  {sectionTitle}
+                </span>
+              ) : null}
               {hash ? <span style={{...PART, ...MUTED, flexShrink: 1}}>{hash}</span> : null}
             </span>
-          </span>
+          </TruncatedText>
         }
       />
     </Box>

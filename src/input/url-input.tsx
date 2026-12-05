@@ -13,6 +13,7 @@ import {
 } from 'sanity'
 
 import {linkPickerLocaleNamespace} from '../i18n'
+import {TruncatedText} from '../truncated-text'
 import {LinkPreset, usePickerContext} from './picker-field'
 
 export function URLInputComponent(props: InputProps) {
@@ -55,6 +56,7 @@ function URLInput(props: StringInputProps) {
     }
 
     onChange(nextValue ? set(nextHref) : unset())
+    if (nextValue) linkContext.onCommitHref?.(nextHref)
   }
 
   const pickerOpen = linkContext.canOpenPopover && linkContext.popoverOpen
@@ -208,10 +210,10 @@ function PresetLinkPreview({
                 icon={preset.icon ?? false}
                 layout="compact"
                 title={
-                  <span style={SINGLE_LINE} title={href}>
+                  <TruncatedText style={SINGLE_LINE} tooltip={href}>
                     {preset.title}
                     <span style={MUTED_TEXT}>{preset.detail ?? href}</span>
-                  </span>
+                  </TruncatedText>
                 }
               />
             </Box>

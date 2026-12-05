@@ -2,7 +2,7 @@ import {Box, Flex, Text} from '@sanity/ui'
 import {useMemo} from 'react'
 import {usePerspective, useTranslation, type PerspectiveStack, type QueryParams} from 'sanity'
 
-import {normalizeLinkHref} from '../href'
+import {normalizeAnchorHref, normalizeLinkHref} from '../href'
 import {linkPickerLocaleNamespace} from '../i18n'
 import {type StaticLinkRoute} from '../routes'
 import {NAVIGATOR_MAX_HEIGHT} from './constants'
@@ -16,7 +16,7 @@ import {
   ScrollableList,
   SkeletonItem,
 } from './list'
-import type {SearchResultItem} from './types'
+import type {MenuItem, SearchResultItem} from './types'
 
 type SearchRow =
   | {type: 'header'; label: string}
@@ -24,7 +24,18 @@ type SearchRow =
   | {type: 'empty'}
   | {type: 'skeleton'; index: number}
 
-function getTypedLinkResult(query: string): SearchResultItem | null {
+/** The typed text as a link: `#team` links to that section on the current page. */
+export function getTypedFragmentResult(
+  query: string,
+  formatLabel: (fragment: string) => string,
+): SearchResultItem | null {
+  const href = normalizeAnchorHref(query)
+  if (!href) return null
+  const label = formatLabel(href)
+  return {type: 'link', href, label, title: label}
+}
+
+export function getTypedLinkResult(query: string): SearchResultItem | null {
   const href = normalizeLinkHref(query)
 
   if (!href || href === query) {
@@ -48,6 +59,8 @@ export function SearchResults({
   filter,
   filterParams,
   projection,
+  parent,
+  typedIsDefault,
 }: {
   documentTypes: string[]
   query: string
@@ -59,6 +72,13 @@ export function SearchResults({
   filterParams?: QueryParams
   /** Fields fetched per document result */
   projection?: string
+  /**
+   * Searching a link picker's sections folder: picking a section, or the typed fragment, links to
+   * this document at it. The typed fragment is then Enter's default.
+   */
+  parent?: MenuItem['parent']
+  /** Whether Enter picks the typed result when nothing is highlighted */
+  typedIsDefault?: boolean
 }) {
   const perspective = usePerspective()
   const typedLinkResult = useMemo(() => getTypedResult(query), [getTypedResult, query])
@@ -168,7 +188,14 @@ export function SearchResults({
             return <EmptyFolderState />
           }
 
-          return <SearchResult item={row.item} perspectiveStack={perspective.perspectiveStack} />
+          return (
+            <SearchResult
+              isDefault={Boolean(parent || typedIsDefault) && row.item === typedLinkResult}
+              item={row.item}
+              parent={parent}
+              perspectiveStack={perspective.perspectiveStack}
+            />
+          )
         }}
       />
     </Flex>
@@ -177,9 +204,13 @@ export function SearchResults({
 
 function SearchResult({
   item,
+  parent,
+  isDefault,
   perspectiveStack,
 }: {
   item: SearchResultItem
+  parent?: MenuItem['parent']
+  isDefault?: boolean
   perspectiveStack?: PerspectiveStack
 }) {
   if (item.type === 'document') {
@@ -188,6 +219,7 @@ function SearchResult({
         icon={DefaultIcon}
         item={item.document}
         optionKey={`doc:${item.document._id}`}
+        parent={parent}
         perspectiveStack={perspectiveStack}
       />
     )
@@ -195,6 +227,13 @@ function SearchResult({
 
   return (
     <PageItem
+      isDefault={isDefault}
+      // In a page's sections, the typed fragment is a custom anchor on that page
+      selection={
+        parent && item.type === 'link'
+          ? {_id: parent._id, label: parent.label, fragment: item.href}
+          : undefined
+      }
       optionKey={`${item.type}:${item.href}`}
       item={{
         href: item.href,
