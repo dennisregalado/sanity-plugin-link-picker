@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] - 2026-12-08
+
+### Changed
+
+- **Requires Sanity Studio v7.** The `sanity` peer dependency is now `^7.0.0`; 2.x supported
+  `^6.10.0`. Stay on 2.x for Studio v6.
+- React and React DOM `^19.3.1` (the versions Studio v7 needs). `react-dom` is now listed as an
+  optional peer dependency next to `react`.
+- Node.js 22.21 or later (`engines.node: ">=22.21"`), matching Studio v7.
+- No changes to the plugin's API, the `link` and `anchor` schema types, stored values or queries.
+  `@sanity/ui` and `@sanity/icons` keep their ranges.
+
 ## [2.6.0] - 2026-12-04
 
 ### Added
@@ -211,6 +223,8 @@ Requires Sanity Studio 6. See [MIGRATION.md](./MIGRATION.md#upgrading-from-1x-to
 - Renamed to `sanity-plugin-link-picker`; `linkPicker(routes, options)` API with `route`, `group` and
   `documents` helpers. See [MIGRATION.md](./MIGRATION.md#migrating-from-sanity-plugin-link-to-11).
 
+[3.0.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.6.0...v3.0.0
+[2.6.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.3.0...v2.4.0

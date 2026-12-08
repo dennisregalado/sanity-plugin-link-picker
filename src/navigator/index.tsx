@@ -5,7 +5,7 @@
  * document folders drill into Sanity query results to select references.
  */
 import {useCallback, useMemo} from 'react'
-import {useTranslation} from 'sanity'
+import {useTranslation} from 'sanity/i18n'
 
 import {SECTION_ANCHOR_TYPE} from '../anchors'
 import {linkPickerLocaleNamespace} from '../i18n'
