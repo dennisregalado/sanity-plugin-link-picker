@@ -1,6 +1,6 @@
 {
   "name": "sanity-plugin-link-picker",
-  "version": "2.6.0",
+  "version": "3.0.0",
   "description": "A small Sanity Studio link field for choosing a label, a URL, or a weak reference.",
   "keywords": [
     "sanity",
@@ -77,17 +77,21 @@
     "oxlint-tsgolint": "^7.0.2007",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sanity": "^6.23.0",
-    "styled-components": "^6.4.3",
+    "sanity": "^7.0.0",
+    "styled-components": "^6.7.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
   },
   "peerDependencies": {
-    "react": "^19.2",
-    "sanity": "^6.10.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sanity": "^7.0.0"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     },
     "sanity": {
@@ -96,6 +100,11 @@
   },
   "browserslist": "extends @sanity/browserslist-config",
   "engines": {
-    "node": ">=20.19 <22 || >=22.12"
+    "node": ">=22.21"
+  },
+  "sanityPlugin": {
+    "verifyPackage": {
+      "nodeEngine": false
+    }
   }
 }

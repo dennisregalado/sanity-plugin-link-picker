@@ -258,6 +258,15 @@ export async function mockContentLake(page: Page): Promise<void> {
       const ids = decodeURIComponent(path.split('/').pop() ?? '').split(',')
       return json(route, {events: Object.fromEntries(ids.map((id) => [id, []])), nextCursor: ''})
     }
+    // Document history, read as NDJSON: no transactions
+    if (path.startsWith('/data/history/') && path.includes('/transactions/')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/x-ndjson',
+        headers: CORS,
+        body: '',
+      })
+    }
     if (path.endsWith('/acl')) {
       return json(route, [
         {filter: '_id in path("**")', permissions: ['read', 'create', 'update', 'history']},
@@ -265,6 +274,8 @@ export async function mockContentLake(page: Page): Promise<void> {
     }
     if (path.startsWith('/data/mutate/')) return json(route, {transactionId: 'tx', results: []})
     if (path.startsWith('/data/actions/')) return json(route, {transactionId: 'tx'})
+    // Studio applications on the project (Studio v7): none
+    if (/^\/projects\/[^/]+\/applications$/.test(path)) return json(route, {data: []})
     if (path.startsWith('/users/me/keyvalue') || path.endsWith('/user-applications')) {
       return json(route, [])
     }

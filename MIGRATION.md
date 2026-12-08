@@ -1,9 +1,46 @@
 # Migration guide
 
+- [Upgrading from 2.x to 3.x](#upgrading-from-2x-to-3x): Sanity Studio v7 required
 - [Upgrading from 2.1 to 2.2](#upgrading-from-21-to-22): drop-in; section anchors are opt-in
 - [Upgrading from 2.0 to 2.1](#upgrading-from-20-to-21): Sanity 6.10 and React 19.2 required
 - [Upgrading from 1.x to 2.x](#upgrading-from-1x-to-2x): Sanity 6 required
 - [Migrating from `sanity-plugin-link` to 1.1](#migrating-from-sanity-plugin-link-to-11): package rename and API changes
+
+## Upgrading from 2.x to 3.x
+
+3.x supports Sanity Studio v7 only. The plugin's API, the `link` and `anchor` schema types, stored values and queries are unchanged, so there's nothing to change in your config, schemas or content.
+
+### What changed
+
+- **Sanity Studio v7 is required.** The `sanity` peer dependency is now `^7.0.0`; 2.x accepted `^6.10.0`.
+- **React and React DOM 19.3.1 or later**, and **Node.js 22.21 or later**, the versions Studio v7 needs.
+- `@sanity/ui` and `@sanity/icons` keep the same ranges as 2.x.
+
+### 1. Upgrade your Studio to v7
+
+Follow Sanity's [v6 to v7 upgrade guide](https://www.sanity.io/docs/help/v6-to-v7). Its codemod does most of the work:
+
+```sh
+npx sanity@latest codemod studio-v7
+```
+
+### 2. Upgrade the plugin
+
+```sh
+npm install sanity-plugin-link-picker@^3
+```
+
+### 3. Update translation bundles
+
+If you [translate the link picker](./README.md#localization), import `defineLocaleResourceBundle` from `sanity/i18n` instead of `sanity` (the Studio codemod does this for you). Empty-string translations now fall back to English.
+
+### Staying on Studio v6
+
+Keep using 2.x:
+
+```sh
+npm install sanity-plugin-link-picker@^2
+```
 
 ## Upgrading from 2.1 to 2.2
 

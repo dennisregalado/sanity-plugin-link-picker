@@ -42,12 +42,14 @@ npm install sanity-plugin-link-picker
 
 ### Compatibility
 
-| Plugin | Sanity Studio | React   | `@sanity/ui` / `@sanity/icons`                      |
-| ------ | ------------- | ------- | --------------------------------------------------- |
-| 2.x    | `^6.10.0`     | `^19.2` | 4 / 5, shared with your Studio's copy               |
-| 1.x    | `^5 \|\| ^6`  | `^19`   | 3 / 3, its own copy (a second copy on Sanity 6.10+) |
+| Plugin | Sanity Studio | React     | Node.js                | `@sanity/ui` / `@sanity/icons`                      |
+| ------ | ------------- | --------- | ---------------------- | --------------------------------------------------- |
+| 3.x    | `^7.0.0`      | `^19.3.1` | `>=22.21`              | 4 / 5, shared with your Studio's copy               |
+| 2.x    | `^6.10.0`     | `^19.2`   | 20.19+ (on 20), 22.12+ | 4 / 5, shared with your Studio's copy               |
+| 1.x    | `^5 \|\| ^6`  | `^19`     | 20.19+ (on 20), 22.12+ | 3 / 3, its own copy (a second copy on Sanity 6.10+) |
 
-- Sanity 6.10 is the first release on `@sanity/ui` 4, which the plugin's UI uses. On an older 6.x, upgrade Sanity or stay on 1.x.
+- 3.x requires Sanity Studio v7. On Studio v6, stay on 2.x: `npm install sanity-plugin-link-picker@^2`. Upgrading from 2.x? See [MIGRATION.md](./MIGRATION.md#upgrading-from-2x-to-3x).
+- 2.x needs Sanity 6.10 or later, the first release on `@sanity/ui` 4, which the plugin's UI uses. On an older 6.x, upgrade Sanity or stay on 1.x.
 - `@sanity/ui` and `@sanity/icons` are regular dependencies with ranges that match what Sanity ships, as Sanity's plugin tooling recommends, so npm installs a single shared copy. You don't need to add them yourself.
 - On Sanity 5? Stay on the 1.x line: `npm install sanity-plugin-link-picker@^1`. Upgrading from 1.x? See [MIGRATION.md](./MIGRATION.md#upgrading-from-1x-to-2x).
 
@@ -484,8 +486,8 @@ function safeHref(url?: string | null) {
 All Studio UI strings are registered as an `en-US` locale bundle in the `sanity-plugin-link-picker` namespace. To translate them, register a bundle for another locale with the same namespace and keys:
 
 ```ts
-import {defineLocaleResourceBundle} from 'sanity'
 import {linkPickerLocaleNamespace} from 'sanity-plugin-link-picker'
+import {defineLocaleResourceBundle} from 'sanity/i18n'
 
 const norwegian = defineLocaleResourceBundle({
   locale: 'nb-NO',
