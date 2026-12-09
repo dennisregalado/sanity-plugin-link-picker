@@ -1,3 +1,5 @@
+// `@sanity/ui` ships its static styles as a stylesheet; Studio loads the same shared copy
+import '@sanity/ui/styles.css'
 import {definePlugin, type PluginOptions} from 'sanity'
 
 import {linkPickerUsEnglishLocaleBundle} from './i18n'

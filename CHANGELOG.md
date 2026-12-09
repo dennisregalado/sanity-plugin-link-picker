@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The `sanity` peer dependency is `^7.0.0-0`, the range Sanity recommends for Studio v7 plugins: it
+  also accepts v7 prereleases. Stable releases match as before.
+- The Studio entry imports `@sanity/ui/styles.css`, which `@sanity/ui` 4 ships as a plain
+  stylesheet. Studio already loads the same shared copy, so nothing changes on screen.
+  `sideEffects` now lists `./dist/index.js`; `/anchors` and `/resolve` stay side-effect free.
+- Development: `@sanity/plugin-kit` 12, `@sanity/pkg-utils` 14, `oxfmt` 0.82 and `oxlint` 1.97.
+  Working on the plugin needs Node.js 24.11 or later.
+
 ## [3.0.0] - 2026-12-08
 
 ### Changed
@@ -223,6 +235,7 @@ Requires Sanity Studio 6. See [MIGRATION.md](./MIGRATION.md#upgrading-from-1x-to
 - Renamed to `sanity-plugin-link-picker`; `linkPicker(routes, options)` API with `route`, `group` and
   `documents` helpers. See [MIGRATION.md](./MIGRATION.md#migrating-from-sanity-plugin-link-to-11).
 
+[Unreleased]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v3.0.0...HEAD
 [3.0.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.6.0...v3.0.0
 [2.6.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.5.0...v2.5.1

@@ -701,7 +701,7 @@ import {resolveLinkHref, getAnchorFragment} from 'sanity-plugin-link-picker/reso
 
 ## Development
 
-Requires Node.js 24 or later (for `@sanity/plugin-kit` 10; the published package supports Node 20.19+).
+Requires Node.js 24.11 or later (for `@sanity/plugin-kit` 12; the published package supports Node 22.21+, like Studio v7).
 
 ```sh
 npm install
