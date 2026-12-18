@@ -40,6 +40,10 @@ test.describe('link input', () => {
     const preset = page.getByTestId('field-pathLink').getByRole('button', {name: 'Edit link'})
     await expect(preset).toContainText('Home')
 
+    // An external preset shows without `https://www.` until it's edited
+    const external = page.getByTestId('field-externalLink').getByRole('button', {name: 'Edit link'})
+    await expect(external).toHaveText(/Help center\s*example\.com\/help$/)
+
     const email = page.getByTestId('field-emailLink').getByRole('button', {name: 'Edit link'})
     await expect(email).toContainText('hello@example.com')
     await email.click()

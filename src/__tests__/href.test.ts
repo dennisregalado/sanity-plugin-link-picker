@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import {
+  getDisplayHref,
   getSystemLinkType,
   isAnchorHref,
   isInternalLinkHref,
@@ -100,5 +101,20 @@ describe('isAnchorHref', () => {
     ['/page#team', false],
   ])('%j -> %j', (input, expected) => {
     expect(isAnchorHref(input)).toBe(expected)
+  })
+})
+
+describe('getDisplayHref', () => {
+  it.each([
+    ['https://www.example.com/help', 'example.com/help'],
+    ['https://www.example.com/shop?x=1#y', 'example.com/shop?x=1#y'],
+    ['http://WWW.Example.com', 'example.com'],
+    ['https://example.com/', 'example.com'],
+    ['https://shop.example.co.uk/path/', 'shop.example.co.uk/path/'],
+    ['https://localhost:3000/a', 'localhost:3000/a'],
+    ['/about', '/about'],
+    ['#team', '#team'],
+  ])('%s → %s', (href, expected) => {
+    expect(getDisplayHref(href)).toBe(expected)
   })
 })

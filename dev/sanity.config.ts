@@ -16,6 +16,8 @@ const routes = [
     // Emoji icons work too
     route('Gift cards', '/gift-cards', {icon: '🎁'}),
   ]),
+  // External presets show just their host when not being edited
+  route('Help center', 'https://www.example.com/help'),
   documents('Pages', 'page'),
   documents('Products', 'product'),
   documents('Collections', 'collection'),

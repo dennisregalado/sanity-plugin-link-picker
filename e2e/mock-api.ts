@@ -65,7 +65,7 @@ function buildDataset(): Doc[] {
       _type: 'linkDemo',
       title: 'Links',
       pathLink: {_type: 'link', label: 'Home', url: '/'},
-      externalLink: {_type: 'link', label: 'Shop now', url: 'https://example.com/shop'},
+      externalLink: {_type: 'link', label: 'Help', url: 'https://www.example.com/help'},
       emailLink: {_type: 'link', label: 'Email us', url: 'mailto:hello@example.com'},
     },
     anchorDemo('anchor-picker', 'Pick an anchor', {label: 'About', reference: ref('page-about')}),
