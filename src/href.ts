@@ -74,12 +74,15 @@ export function getSystemLinkType(href: string): SystemLinkType {
 }
 
 /**
- * A short form of a link for display: `https://www.example.com/shop` → `example.com`. Anything
- * that isn't an http(s) URL, such as a path, is returned as it is.
+ * A short form of a link for display, without its scheme or `www.`:
+ * `https://www.example.com/help?x=1` → `example.com/help?x=1`, `https://example.com/` →
+ * `example.com`. Anything that isn't an http(s) URL, such as a path, is returned as it is.
  */
 export function getDisplayHref(href: string): string {
   if (!isAbsoluteUrl(href)) return href
-  return new URL(href).host.replace(/^www\./i, '')
+  const url = new URL(href)
+  const path = url.pathname === '/' ? '' : url.pathname
+  return `${url.host.replace(/^www\./i, '')}${path}${url.search}${url.hash}`
 }
 
 function isEmailAddress(value: string) {

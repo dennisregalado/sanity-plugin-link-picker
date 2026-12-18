@@ -106,10 +106,12 @@ describe('isAnchorHref', () => {
 
 describe('getDisplayHref', () => {
   it.each([
-    ['https://www.example.com/shop?x=1#y', 'example.com'],
+    ['https://www.example.com/help', 'example.com/help'],
+    ['https://www.example.com/shop?x=1#y', 'example.com/shop?x=1#y'],
     ['http://WWW.Example.com', 'example.com'],
-    ['https://shop.example.co.uk/path', 'shop.example.co.uk'],
-    ['https://localhost:3000/a', 'localhost:3000'],
+    ['https://example.com/', 'example.com'],
+    ['https://shop.example.co.uk/path/', 'shop.example.co.uk/path/'],
+    ['https://localhost:3000/a', 'localhost:3000/a'],
     ['/about', '/about'],
     ['#team', '#team'],
   ])('%s → %s', (href, expected) => {

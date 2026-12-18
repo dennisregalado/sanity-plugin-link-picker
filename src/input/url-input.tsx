@@ -171,7 +171,7 @@ const SINGLE_LINE: React.CSSProperties = {
 
 /**
  * A URL that matches a preset route, shown like a selected reference: the route's icon, title and
- * path; an external URL shows only its host, without `www.`. Clicking it edits the full URL; the
+ * path; an external URL shows without its scheme or `www.`. Clicking it edits the full URL; the
  * pencil clears it and opens the picker.
  */
 function PresetLinkPreview({
