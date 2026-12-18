@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- A URL field set to an external preset route shows just the host while it isn't being edited:
+  `route('Help center', 'https://www.example.com/help')` shows as `Help center  example.com`.
+  Clicking it shows the full URL to edit, as before.
 - The `sanity` peer dependency is `^7.0.0-0`, the range Sanity recommends for Studio v7 plugins: it
   also accepts v7 prereleases. Stable releases match as before.
 - The Studio entry imports `@sanity/ui/styles.css`, which `@sanity/ui` 4 ships as a plain

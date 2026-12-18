@@ -7,6 +7,7 @@ import {type InputProps, set, type StringInputProps, unset} from 'sanity'
 import {SanityDefaultPreview} from 'sanity/_dangerously_use_private_internals_that_do_not_follow_semver/lazy'
 import {useTranslation} from 'sanity/i18n'
 
+import {getDisplayHref} from '../href'
 import {linkPickerLocaleNamespace} from '../i18n'
 import {TruncatedText} from '../truncated-text'
 import {LinkPreset, usePickerContext} from './picker-field'
@@ -170,7 +171,8 @@ const SINGLE_LINE: React.CSSProperties = {
 
 /**
  * A URL that matches a preset route, shown like a selected reference: the route's icon, title and
- * path. Clicking it edits the URL; the pencil clears it and opens the picker.
+ * path; an external URL shows only its host, without `www.`. Clicking it edits the full URL; the
+ * pencil clears it and opens the picker.
  */
 function PresetLinkPreview({
   href,
@@ -207,7 +209,7 @@ function PresetLinkPreview({
                 title={
                   <TruncatedText style={SINGLE_LINE} tooltip={href}>
                     {preset.title}
-                    <span style={MUTED_TEXT}>{preset.detail ?? href}</span>
+                    <span style={MUTED_TEXT}>{preset.detail ?? getDisplayHref(href)}</span>
                   </TruncatedText>
                 }
               />
