@@ -12,9 +12,15 @@ import {
 import {SECTION_ANCHOR_TYPE} from '../anchors'
 import {API_VERSION} from '../constants'
 import {matchDocumentPath, toSitePath} from '../internal-links'
+import {
+  defaultLanguageFilter,
+  type NormalizedLinkLocalization,
+  splitLanguagePrefix,
+} from '../localization'
 import type {LinkSelection} from '../patches'
 import type {LinkRouteDefinition, StaticLinkRoute} from '../routes'
 import type {AnchorPluginOptions, LinkValue} from '../types'
+import {type FormTranslation, useLinkInLanguage, useTranslateDocumentId} from './translation'
 
 const PREVIEW_TITLE_TIMEOUT_MS = 3000
 
@@ -49,24 +55,74 @@ function getPreviewTitle(
 }
 
 /**
+ * The query for the document at a matched path, as `{_id, anchorId?}`. With `localization`, it
+ * looks in the path's language and returns the default language's document (its `group`), and
+ * a section's anchor found on the translation is swapped for the same section on that document.
+ */
+export function getInternalLinkQuery({
+  slugExpression,
+  withSections,
+  language,
+  localization,
+}: {
+  slugExpression: string
+  withSections: boolean
+  language?: string
+  localization?: NormalizedLinkLocalization
+}): string {
+  let languageFilter = ''
+  if (localization) {
+    languageFilter =
+      language && language !== localization.defaultLanguage
+        ? ` && ${localization.field} == $language`
+        : ` && ${defaultLanguageFilter(localization)}`
+  }
+  const group = localization?.group ?? '_id'
+  const anchor = `_type == "${SECTION_ANCHOR_TYPE}"`
+  const sections = withSections
+    ? `{
+      ...,
+      "matchKey": *[${anchor} && parent._ref == ^.matchId && slug.current == $fragment][0].sectionKey
+    }{
+      "_id": groupId,
+      "anchorId": coalesce(
+        *[${anchor} && parent._ref == ^.groupId && slug.current == $fragment][0]._id,
+        *[${anchor} && parent._ref == ^.groupId && sectionKey == ^.matchKey][0]._id
+      )
+    }`
+    : `{"_id": groupId}`
+  return `*[_type == $type && ${slugExpression} == $slug${languageFilter}] | order(_updatedAt desc)[0]{
+    "matchId": _id,
+    "groupId": ${group}
+  }${sections}`
+}
+
+/**
  * Turns a link on your own site into a selection: a URL on one of `origins` becomes a path, and a
  * path matching a document route's `path` becomes a reference to that document, with its
- * `#fragment` as a section anchor (or a custom fragment when no section has that slug).
- * Resolves to `null` when nothing would change.
+ * `#fragment` as a section anchor (or a custom fragment when no section has that slug). With
+ * `localization`, a path under another language's prefix (`/fr/pages/about`) links to the
+ * default language's document. Resolves to `null` when nothing would change.
  */
 export function useResolveInternalLink({
   routes,
   origins,
   anchors,
+  localization,
+  translation,
 }: {
   routes: LinkRouteDefinition[]
   origins?: string[]
   anchors?: AnchorPluginOptions
+  localization?: NormalizedLinkLocalization
+  /** The edited document's language, whose version's title becomes the label. */
+  translation?: FormTranslation
 }) {
   const client = useClient({apiVersion: API_VERSION})
   const schema = useSchema()
   const previewStore = useDocumentPreviewStore()
   const {perspectiveStack} = usePerspective()
+  const translate = useTranslateDocumentId(translation)
 
   return useCallback(
     async (href: string): Promise<LinkSelection | null> => {
@@ -74,7 +130,8 @@ export function useResolveInternalLink({
       if (!sitePath) return null
       const asPath = sitePath === href ? null : {href: sitePath}
 
-      const match = matchDocumentPath(sitePath, routes)
+      const localized = localization ? splitLanguagePrefix(sitePath, localization) : undefined
+      const match = matchDocumentPath(localized?.path ?? sitePath, routes)
       // Without anchors, a reference can't keep the fragment
       if (!match || (match.fragment && !anchors)) return asPath
 
@@ -83,11 +140,18 @@ export function useResolveInternalLink({
       )
       const document = await client
         .fetch<{_id: string; anchorId?: string | null} | null>(
-          `*[_type == $type && ${match.slugExpression} == $slug] | order(_updatedAt desc)[0]{
-            _id,
-            ${withSections ? `"anchorId": *[_type == "${SECTION_ANCHOR_TYPE}" && parent._ref == ^._id && slug.current == $fragment][0]._id` : ''}
-          }`,
-          {type: match.documentType, slug: match.slug, fragment: match.fragment ?? ''},
+          getInternalLinkQuery({
+            slugExpression: match.slugExpression,
+            withSections,
+            language: localized?.language,
+            localization,
+          }),
+          {
+            type: match.documentType,
+            slug: match.slug,
+            fragment: match.fragment ?? '',
+            language: localized?.language ?? '',
+          },
           {perspective: perspectiveStack},
         )
         .catch(() => null)
@@ -95,7 +159,12 @@ export function useResolveInternalLink({
 
       const schemaType = schema.get(match.documentType)
       const label = schemaType
-        ? await getPreviewTitle(previewStore, document._id, schemaType, perspectiveStack)
+        ? await getPreviewTitle(
+            previewStore,
+            await translate(document._id),
+            schemaType,
+            perspectiveStack,
+          )
         : undefined
 
       return {
@@ -108,19 +177,34 @@ export function useResolveInternalLink({
             : {}),
       }
     },
-    [anchors, client, origins, perspectiveStack, previewStore, routes, schema],
+    [
+      anchors,
+      client,
+      localization,
+      origins,
+      perspectiveStack,
+      previewStore,
+      routes,
+      schema,
+      translate,
+    ],
   )
 }
 
-/** Reads a document's preview title by id, in the current perspective. */
-export function useGetDocumentTitle() {
+/**
+ * Reads a document's preview title by id, in the current perspective, and in the edited
+ * document's language with `translation`.
+ */
+export function useGetDocumentTitle(translation?: FormTranslation) {
   const schema = useSchema()
   const previewStore = useDocumentPreviewStore()
   const {perspectiveStack} = usePerspective()
+  const translate = useTranslateDocumentId(translation)
 
   return useCallback(
-    (documentId: string): Promise<string | undefined> =>
-      new Promise<string | null | undefined>((resolve) => {
+    async (linkedId: string): Promise<string | undefined> => {
+      const documentId = await translate(linkedId)
+      return new Promise<string | null | undefined>((resolve) => {
         let subscription: {unsubscribe: () => void} | undefined
         subscription = previewStore
           .observeDocumentTypeFromId(documentId, undefined, perspectiveStack)
@@ -133,8 +217,9 @@ export function useGetDocumentTitle() {
         return schemaType
           ? getPreviewTitle(previewStore, documentId, schemaType, perspectiveStack)
           : undefined
-      }),
-    [perspectiveStack, previewStore, schema],
+      })
+    },
+    [perspectiveStack, previewStore, schema, translate],
   )
 }
 
@@ -145,11 +230,13 @@ export function useGetDocumentTitle() {
 export function useCurrentTargetTitle(
   value: LinkValue | undefined,
   flattenedRoutes: StaticLinkRoute[],
+  translation?: FormTranslation,
 ): string | undefined {
   const previewStore = useDocumentPreviewStore()
   const schema = useSchema()
   const {perspectiveStack} = usePerspective()
-  const documentId = value?.reference?._ref
+  // In a translation, the linked document's version in its language, as the card shows it
+  const {documentId} = useLinkInLanguage(value?.reference?._ref, undefined, translation)
   const [resolved, setResolved] = useState<{id: string; title: string | undefined} | null>(null)
 
   useEffect(() => {

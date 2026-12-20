@@ -58,9 +58,9 @@ export function createLinkType(
   routes: LinkRouteDefinition[] | LinksPluginProps,
   options: LinkFieldPluginOptions,
 ) {
-  const {icon, preview, fields = [], anchors, origins} = options
+  const {icon, preview, fields = [], anchors, origins, localization} = options
   const referenceTypes = getReferenceTypesFromRoutes(resolveRoutes(routes))
-  const pluginOptions = {routes, anchors, origins}
+  const pluginOptions = {routes, anchors, origins, localization}
 
   return defineType({
     name: 'link',

@@ -197,6 +197,57 @@ test.describe('link picker with section anchors', () => {
   })
 })
 
+test.describe('languages (localization option)', () => {
+  test('a link in a translation shows the page and section in its language', async ({page}) => {
+    const english = await openDocument(page, '/markets/structure/anchorDemo;markets-en', 'link')
+    await expect(english.getByText('About us')).toBeVisible()
+    await expect(english.getByText('#meet-the-team')).toBeVisible()
+
+    const french = await openDocument(page, '/markets/structure/anchorDemo;markets-fr', 'link')
+    await expect(french.getByText('À propos')).toBeVisible()
+    await expect(french.getByText('#equipe')).toBeVisible()
+    // The anchor field stays hidden: the French section is the linked section's translation
+    await expect(french.getByPlaceholder(ANCHOR_PLACEHOLDER)).toHaveCount(0)
+  })
+
+  test('only offers the default language documents', async ({page}) => {
+    const link = await openDocument(page, '/markets/structure/anchorDemo;markets-fr-empty', 'link')
+    const input = link.getByPlaceholder(LINK_PLACEHOLDER)
+    await openPicker(input)
+    await option(page, 'folder:Pages').click()
+    await expect(option(page, 'sections:page-about')).toBeVisible()
+    await expect(page.locator('[data-option-key$="page-about-fr"]')).toHaveCount(0)
+
+    // Searching everything leaves the translations out too
+    await input.press('Escape')
+    await openPicker(input)
+    await input.fill('propos')
+    await expect(page.getByRole('status')).toHaveText('No results')
+  })
+
+  test("a pasted URL in another language links to the default language's page", async ({page}) => {
+    const link = await openDocument(page, '/markets/structure/anchorDemo;markets-fr-empty', 'link')
+    const input = link.getByPlaceholder(LINK_PLACEHOLDER)
+    await input.fill('https://example.com/fr/pages/a-propos#equipe')
+    await input.press('Enter')
+
+    await expect(link.getByText('À propos')).toBeVisible()
+    await expect(link.getByText('#equipe')).toBeVisible()
+    // The label is the French title, not the linked English page's
+    await expect(link.getByPlaceholder(LABEL_PLACEHOLDER)).toHaveValue('À propos')
+  })
+
+  test('a picked page fills the label with its title in the document language', async ({page}) => {
+    const link = await openDocument(page, '/markets/structure/anchorDemo;markets-fr-empty', 'link')
+    const input = link.getByPlaceholder(LINK_PLACEHOLDER)
+    await openPicker(input)
+    await option(page, 'folder:Pages').click()
+    await option(page, 'doc:page-pricing').click()
+    await expect(link.getByText('Tarifs')).toBeVisible()
+    await expect(link.getByPlaceholder(LABEL_PLACEHOLDER)).toHaveValue('Tarifs')
+  })
+})
+
 test.describe('validation', () => {
   /** Hovers the nth warning icon in scope and expects its message. */
   async function expectWarning(page: Page, scope: Locator, nth: number, message: string) {

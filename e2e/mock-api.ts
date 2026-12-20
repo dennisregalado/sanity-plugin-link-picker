@@ -26,6 +26,7 @@ function buildDataset(): Doc[] {
     {
       _id: 'page-about',
       _type: 'page',
+      language: 'en',
       title: 'About us',
       slug: {current: 'about'},
       sections: [
@@ -37,6 +38,7 @@ function buildDataset(): Doc[] {
     {
       _id: 'page-pricing',
       _type: 'page',
+      language: 'en',
       title: 'Pricing',
       slug: {current: 'pricing'},
       sections: [
@@ -45,6 +47,32 @@ function buildDataset(): Doc[] {
       ],
     },
     {_id: 'page-contact', _type: 'page', title: 'Contact', slug: {current: 'contact'}},
+    // French translations (sanity-plugin-markets): same section keys, `i18n.source` the English page
+    {
+      _id: 'page-about-fr',
+      _type: 'page',
+      language: 'fr',
+      i18n: {source: {_type: 'reference', _ref: 'page-about', _weak: true}},
+      title: 'À propos',
+      slug: {current: 'a-propos'},
+      sections: [
+        {_key: 's1', _type: 'hero', heading: 'Qui sommes-nous'},
+        {_key: 's2', _type: 'textSection', title: 'Notre histoire'},
+        {_key: 's3', _type: 'textSection', title: 'L’équipe', slug: {current: 'equipe'}},
+      ],
+    },
+    {
+      _id: 'page-pricing-fr',
+      _type: 'page',
+      language: 'fr',
+      i18n: {source: {_type: 'reference', _ref: 'page-pricing', _weak: true}},
+      title: 'Tarifs',
+      slug: {current: 'tarifs'},
+      sections: [
+        {_key: 'p1', _type: 'hero', heading: 'Des tarifs simples'},
+        {_key: 'p2', _type: 'textSection', title: 'Comparer les offres'},
+      ],
+    },
     {_id: 'product-shoe', _type: 'product', title: 'Trail shoe', slug: {current: 'trail-shoe'}},
   ]
   const anchors = pages.flatMap((page) => buildSectionAnchorDocuments(page))
@@ -86,6 +114,28 @@ function buildDataset(): Doc[] {
       reference: ref('page-about'),
       anchor: {_type: 'anchor', reference: ref('anchor-page-pricing-p2')},
     }),
+    // The same link in an English page and its French translation: both point at the English page
+    anchorDemo(
+      'markets-en',
+      'Link in English',
+      {
+        label: 'About',
+        reference: ref('page-about'),
+        anchor: {_type: 'anchor', reference: ref('anchor-page-about-s3')},
+      },
+      {language: 'en'},
+    ),
+    anchorDemo(
+      'markets-fr',
+      'Lien en français',
+      {
+        label: 'À propos',
+        reference: ref('page-about'),
+        anchor: {_type: 'anchor', reference: ref('anchor-page-about-s3')},
+      },
+      {language: 'fr', i18n: {source: {_type: 'reference', _ref: 'markets-en', _weak: true}}},
+    ),
+    anchorDemo('markets-fr-empty', 'Lien vide', {}, {language: 'fr'}),
     anchorDemo(
       'anchor-deleted',
       'Deleted targets',

@@ -1,7 +1,7 @@
 import {EditIcon} from '@sanity/icons/Edit'
 import {Box, Button, Card, Flex, Text} from '@sanity/ui'
 import {Tooltip} from '@sanity/ui/tooltip'
-import {useCallback, useEffect, useState} from 'react'
+import {useCallback, useContext, useEffect, useState} from 'react'
 import {
   type InputProps,
   type ReferenceSchemaType,
@@ -21,7 +21,9 @@ import {AnchorBreadcrumb, useAnchorSummary} from '../anchor-breadcrumb'
 import {DEFAULT_SECTIONS_FIELD, SECTION_ANCHOR_TYPE} from '../anchors'
 import {linkPickerLocaleNamespace} from '../i18n'
 import {MutedPreview} from '../navigator'
+import {LocalizationContext} from './localization-context'
 import {usePickerContext} from './picker-field'
+import {useFormTranslation, useLinkInLanguage} from './translation'
 
 const NO_TYPES: SchemaType[] = []
 
@@ -56,6 +58,7 @@ function useReferencedDocumentType(
 }
 
 export function ReferencePreviewInput(props: InputProps) {
+  const localization = useContext(LocalizationContext)
   const linkContext = usePickerContext()
   const {t} = useTranslation(linkPickerLocaleNamespace)
   const perspective = usePerspective()
@@ -66,7 +69,13 @@ export function ReferencePreviewInput(props: InputProps) {
     props.value && typeof props.value === 'object' && '_ref' in props.value
       ? props.value
       : undefined
-  const documentId = reference?._ref
+  // In a translated document, the target in that document's language (sanity-plugin-markets)
+  const storedId = reference?._ref
+  const storedAnchor = linkContext.linkAnchor?.reference
+  const translation = useFormTranslation(localization)
+  const translatedLink = useLinkInLanguage(storedId, storedAnchor, translation)
+  const documentId = translatedLink.documentId
+  const isTranslation = Boolean(documentId && storedId && documentId !== storedId)
   const allowedTypes = isReferenceType(props.schemaType) ? props.schemaType.to : NO_TYPES
   const documentType = useReferencedDocumentType(documentId, allowedTypes)
   const refType = documentType
@@ -79,7 +88,7 @@ export function ReferencePreviewInput(props: InputProps) {
   const isSection = linkTarget?.documentType === SECTION_ANCHOR_TYPE
   // A link's anchor is shown in its page's card, `Page › Section #slug`, and opens it there
   const linkAnchor = isSection ? undefined : linkContext.linkAnchor
-  const linkSectionId = linkTarget ? linkAnchor?.reference : undefined
+  const linkSectionId = linkTarget && linkAnchor?.reference ? translatedLink.anchorId : undefined
   const linkFragment = linkTarget && !linkSectionId ? linkAnchor?.url || undefined : undefined
   const anchorSummary = useAnchorSummary(
     isSection ? documentId : linkSectionId,
@@ -88,7 +97,10 @@ export function ReferencePreviewInput(props: InputProps) {
   // A section on another page (written through the API) isn't shown as this page's: the card
   // shows the linked page, and the anchor field shows below with its warning
   const sectionOnOtherPage = Boolean(
-    linkSectionId && anchorSummary?.parentId && anchorSummary.parentId !== documentId,
+    linkSectionId &&
+    anchorSummary?.parentId &&
+    anchorSummary.parentId !== storedId &&
+    anchorSummary.parentId !== documentId,
   )
   const showsLinkSection = Boolean(linkSectionId) && !sectionOnOtherPage
   const opensAtSection = isSection || showsLinkSection
@@ -190,6 +202,13 @@ export function ReferencePreviewInput(props: InputProps) {
     )
   } else if (isSection) {
     target = sectionTarget ? previewButton : target
+  } else if (linkTarget && hasPaneRouter && isTranslation) {
+    // The translation isn't the stored reference, so it opens as a plain child pane
+    target = (
+      <ChildLink childId={linkTarget.documentId} childParameters={{type: linkTarget.documentType}}>
+        {previewButton}
+      </ChildLink>
+    )
   } else if (linkTarget && hasPaneRouter) {
     target = (
       <ReferenceChildLink

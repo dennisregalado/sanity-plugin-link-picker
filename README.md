@@ -250,14 +250,15 @@ Keep the default fields stable when possible. Most projects can model extra fron
 
 `linkPicker(routes?, options?)`
 
-| Argument / option | Type                                        | Default                         | Description                                                                                                                                                                                                                                                |
-| ----------------- | ------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `routes`          | `LinkRouteDefinition[] \| LinksPluginProps` | `[]`                            | Routes, groups and document folders shown in the picker. Document folder types become the `reference` field's accepted types.                                                                                                                              |
-| `options.fields`  | `FieldDefinition[]`                         | `[]`                            | Extra fields appended after `label`, `url` and `reference`.                                                                                                                                                                                                |
-| `options.icon`    | component or element                        | none                            | Icon for the `link` type, shown in array item previews.                                                                                                                                                                                                    |
-| `options.preview` | `PreviewConfig`                             | label as title, URL as subtitle | Preview configuration for the `link` type.                                                                                                                                                                                                                 |
-| `options.anchors` | `{documentTypes: string[], field?: string}` | none                            | Enables [section anchors](#section-anchors) for documents of these types. `field` is the sections array (default `sections`).                                                                                                                              |
-| `options.origins` | `string[]`                                  | none                            | Your site's origins, for example `['https://example.com']`. A pasted URL on one of them is stored as a path, and as a reference when it matches a document route's `path`; its `#fragment` becomes the section anchor. URLs with a query string stay URLs. |
+| Argument / option      | Type                                        | Default                         | Description                                                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes`               | `LinkRouteDefinition[] \| LinksPluginProps` | `[]`                            | Routes, groups and document folders shown in the picker. Document folder types become the `reference` field's accepted types.                                                                                                                              |
+| `options.fields`       | `FieldDefinition[]`                         | `[]`                            | Extra fields appended after `label`, `url` and `reference`.                                                                                                                                                                                                |
+| `options.icon`         | component or element                        | none                            | Icon for the `link` type, shown in array item previews.                                                                                                                                                                                                    |
+| `options.preview`      | `PreviewConfig`                             | label as title, URL as subtitle | Preview configuration for the `link` type.                                                                                                                                                                                                                 |
+| `options.anchors`      | `{documentTypes: string[], field?: string}` | none                            | Enables [section anchors](#section-anchors) for documents of these types. `field` is the sections array (default `sections`).                                                                                                                              |
+| `options.origins`      | `string[]`                                  | none                            | Your site's origins, for example `['https://example.com']`. A pasted URL on one of them is stored as a path, and as a reference when it matches a document route's `path`; its `#fragment` becomes the section anchor. URLs with a query string stay URLs. |
+| `options.localization` | `LinkPickerLocalization`                    | none                            | A site in several languages, one document per language. See [Sites in several languages](#sites-in-several-languages).                                                                                                                                     |
 
 Field options (`options` on a `type: 'link'` field):
 
@@ -481,6 +482,40 @@ function safeHref(url?: string | null) {
 }
 ```
 
+## Sites in several languages
+
+With one document per language ([sanity-plugin-markets](https://github.com/dennisregalado/sanity-plugin-markets), `@sanity/document-internationalization`), a link points at the default language's document, and each language's site follows it to its own version. `localization` makes the picker work that way:
+
+```ts
+import {marketsLocalization} from 'sanity-plugin-markets/core'
+
+linkPicker(routes, {
+  origins: ['https://example.com'],
+  localization: marketsLocalization(markets),
+  // or by hand:
+  // localization: {
+  //   defaultLanguage: 'en',
+  //   languages: [{id: 'en'}, {id: 'fr'}],
+  //   group: 'coalesce(i18n.source._ref, _id)',
+  // },
+})
+```
+
+- **One language to pick from.** Document folders and search list the default language's documents, and documents with no language (types that aren't translated). Translations are left out, so a link can't point at the wrong language by accident.
+- **Cards in the document's language.** In a French document, a link to the English _About us_ shows _À propos_, at the French version of its section, and opens the French document. The stored reference stays the English one.
+- **Labels in the document's language.** Picking or pasting a link fills the label with the title of the version in the document's language.
+- **Pasted URLs in any language.** With `origins`, `https://example.com/fr/pages/a-propos#equipe` links to the English page and its section: the `/fr` prefix picks the language the slug and section are looked up in.
+
+| Option            | Type                       | Default              | Description                                                                                                                                            |
+| ----------------- | -------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `defaultLanguage` | `string`                   | required             | The language links point at, served without a prefix.                                                                                                  |
+| `field`           | `string`                   | `'language'`         | The top-level field that holds a document's language.                                                                                                  |
+| `prefix`          | `(language) => string`     | `` `/${language}` `` | A language's path prefix, used to read pasted URLs.                                                                                                    |
+| `languages`       | `{id, title?, icon?}[]`    | `[]`                 | Every language. Pasted URLs are only read as another language's when it's listed here.                                                                 |
+| `group`           | `string` (GROQ expression) | none                 | Evaluates to the default language document's `_id` for a document and all its translations. Without it, cards and labels stay in the default language. |
+
+Frontends resolve the reference to the reader's language with the same expression, for example `*[coalesce(i18n.source._ref, _id) == ^.reference._ref && language == $language][0]`.
+
 ## Localization
 
 All Studio UI strings are registered as an `en-US` locale bundle in the `sanity-plugin-link-picker` namespace. To translate them, register a bundle for another locale with the same namespace and keys:
@@ -676,6 +711,7 @@ import {
   type LinksPluginProps,
   type LinkSchemaType,
   type LinkInputProps,
+  type LinkPickerLocalization,
   // Section anchors
   SECTION_ANCHOR_TYPE,
   type AnchorValue,

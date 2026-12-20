@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-20
+
+### Added
+
+- `localization` option, for sites with one document per language (sanity-plugin-markets,
+  document-internationalization). It takes the object `marketsLocalization(config)` returns.
+  - Document folders and search list only the default language's documents (and untranslated
+    types), since links point at them. Search across all folders applies this filter too,
+    though it still doesn't apply folders' own `filter`s.
+  - In a translated document, a link card shows the linked page and section in that document's
+    language and opens that version. The stored reference doesn't change.
+  - Picking or pasting a link fills the label with the title in the document's language.
+  - A pasted URL under another language's prefix (`/fr/pages/a-propos#equipe`) links to the
+    default language's page and the same section.
+- `LinkPickerLocalization` type.
+
 ## [3.1.0] - 2026-12-18
 
 ### Changed

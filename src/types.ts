@@ -7,6 +7,7 @@ import type {
   PreviewConfig,
 } from 'sanity'
 
+import type {LinkPickerLocalization} from './localization'
 import type {LinkRouteDefinition, LinksPluginProps} from './routes'
 
 /**
@@ -90,6 +91,15 @@ export interface LinkFieldPluginOptions {
    * stored as a path, and as a reference when it matches a document route's `path`.
    */
   origins?: string[]
+
+  /**
+   * A site in several languages, one document per language (`sanity-plugin-markets`,
+   * document-internationalization). Links then point at the default language's documents:
+   * the picker only lists those, a pasted `/fr/…` URL links to the default language's document,
+   * and a link card in a translated document shows the target in that document's language.
+   * Pass `marketsLocalization(config)` from `sanity-plugin-markets/core`.
+   */
+  localization?: LinkPickerLocalization
 }
 
 /**
@@ -124,6 +134,7 @@ export type LinkInputProps = ObjectInputProps<LinkValue, LinkSchemaType> & {
     routes?: LinkRouteDefinition[] | LinksPluginProps
     anchors?: AnchorPluginOptions
     origins?: string[]
+    localization?: LinkPickerLocalization
   }
 }
 

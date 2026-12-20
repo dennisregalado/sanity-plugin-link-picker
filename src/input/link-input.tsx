@@ -5,6 +5,7 @@ import {useTranslation} from 'sanity/i18n'
 
 import {getSystemLinkType, normalizeLinkHref} from '../href'
 import {linkPickerLocaleNamespace} from '../i18n'
+import {defaultLanguageFilter, localizeRoutes, normalizeLocalization} from '../localization'
 import {VisualEditorNavigator, getSystemLinkIcon, normalizeLinkIcon} from '../navigator'
 import {buildSelectionPatches, getPublishedDocumentId, type LinkSelection} from '../patches'
 import {
@@ -18,9 +19,11 @@ import {
 } from '../routes'
 import type {LinkInputProps} from '../types'
 import {useCurrentTargetTitle, useGetDocumentTitle, useResolveInternalLink} from './internal-link'
+import {LocalizationContext} from './localization-context'
 import {getMemberFieldName, withInputComponent} from './members'
 import {LinkPreset, PickerField, PickerNavigatorProps} from './picker-field'
 import {ReferencePreviewInput} from './reference-preview-input'
+import {useFormTranslation} from './translation'
 import {URLInputComponent, getContactText} from './url-input'
 
 type RouteConfig = LinkRouteDefinition[] | LinksPluginProps | undefined
@@ -69,10 +72,17 @@ export function LinkInput(props: LinkInputProps) {
     () => getReferenceTypesFromSchemaType(schemaType),
     [schemaType],
   )
-  const routes = useMemo(
-    () => applyReferenceTypes(configuredRoutes, schemaReferenceTypes),
-    [configuredRoutes, schemaReferenceTypes],
+  // With `localization`, document folders list the default language's documents only
+  const localizationOption = props.pluginOptions?.localization
+  const localization = useMemo(
+    () => normalizeLocalization(localizationOption),
+    [localizationOption],
   )
+  const routes = useMemo(
+    () => localizeRoutes(applyReferenceTypes(configuredRoutes, schemaReferenceTypes), localization),
+    [configuredRoutes, schemaReferenceTypes, localization],
+  )
+  const documentFilter = localization ? defaultLanguageFilter(localization) : undefined
   useWarnAboutUndeclaredDocumentTypes(configuredRoutes, schemaReferenceTypes)
 
   const flattenedRoutes = useMemo(() => getFlattenedLinkRoutes(routes), [routes])
@@ -116,7 +126,8 @@ export function LinkInput(props: LinkInputProps) {
   )
 
   // A label equal to this title was filled in by the picker, so the next selection replaces it
-  const currentTitle = useCurrentTargetTitle(value, flattenedRoutes)
+  const translation = useFormTranslation(localization)
+  const currentTitle = useCurrentTargetTitle(value, flattenedRoutes, translation)
   const latest = useRef({value, currentTitle})
   // Replace clears the reference before the next pick, so remember the title it had
   const lastTitle = useRef<string | undefined>(undefined)
@@ -140,6 +151,8 @@ export function LinkInput(props: LinkInputProps) {
     routes,
     origins: props.pluginOptions?.origins,
     anchors: props.pluginOptions?.anchors,
+    localization,
+    translation,
   })
   const handleCommitHref = useCallback(
     (href: string) => {
@@ -154,7 +167,7 @@ export function LinkInput(props: LinkInputProps) {
 
   // A row picked before its preview loaded has no title yet: fill the label once it's known, by
   // the same rule (only when empty, or still the previous target's title)
-  const getDocumentTitle = useGetDocumentTitle()
+  const getDocumentTitle = useGetDocumentTitle(translation)
   const fillLabelLater = useCallback(
     (documentId: string) => {
       const previousTitle = latest.current.currentTitle ?? lastTitle.current
@@ -174,12 +187,14 @@ export function LinkInput(props: LinkInputProps) {
   )
 
   const handleSelect = useCallback(
-    (selected: LinkSelection) => {
+    (picked: LinkSelection) => {
+      // A picked row shows the default language's title: a translation's label is its own
+      const selected = translation && picked._id ? {...picked, label: undefined} : picked
       applySelection(selected)
       if (selected.href && !selected._id) handleCommitHref(selected.href)
       if (selected._id && !selected.label) fillLabelLater(selected._id)
     },
-    [applySelection, fillLabelLater, handleCommitHref],
+    [applySelection, fillLabelLater, handleCommitHref, translation],
   )
 
   // The anchor is part of the card being replaced: a section or custom fragment on the old page
@@ -229,57 +244,64 @@ export function LinkInput(props: LinkInputProps) {
 
   const renderNavigator = useCallback(
     (navigatorProps: PickerNavigatorProps) => (
-      <VisualEditorNavigator {...navigatorProps} routes={routes} sections={sections} />
+      <VisualEditorNavigator
+        {...navigatorProps}
+        documentFilter={documentFilter}
+        routes={routes}
+        sections={sections}
+      />
     ),
-    [routes, sections],
+    [documentFilter, routes, sections],
   )
 
   return (
-    <PickerField
-      canOpenPopover={canOpenPopover}
-      readOnly={readOnly}
-      onPathFocus={onPathFocus}
-      onReplaceReference={handleReplaceReference}
-      onSelect={handleSelect}
-      onCommitHref={handleCommitHref}
-      linkAnchor={linkAnchor}
-      renderNavigator={renderNavigator}
-      normalizeHref={normalizeLinkHref}
-      getPreset={getPreset}
-      isBrowseValue={isBrowseValue}
-    >
-      {(setAnchorElement) => (
-        <Stack gap={6}>
-          {/* React hoists this into <head> once, however many link fields are on screen */}
-          <style href="sanity-plugin-link-picker/fields" precedence="default">
-            {FIELDS_CSS}
-          </style>
-          <div className={FIELDS_CONTAINER_CLASS}>
-            <Grid className={FIELDS_GRID_CLASS} gapX={1} gapY={6}>
-              <Box>
-                {renderDefault({
+    <LocalizationContext.Provider value={localization}>
+      <PickerField
+        canOpenPopover={canOpenPopover}
+        readOnly={readOnly}
+        onPathFocus={onPathFocus}
+        onReplaceReference={handleReplaceReference}
+        onSelect={handleSelect}
+        onCommitHref={handleCommitHref}
+        linkAnchor={linkAnchor}
+        renderNavigator={renderNavigator}
+        normalizeHref={normalizeLinkHref}
+        getPreset={getPreset}
+        isBrowseValue={isBrowseValue}
+      >
+        {(setAnchorElement) => (
+          <Stack gap={6}>
+            {/* React hoists this into <head> once, however many link fields are on screen */}
+            <style href="sanity-plugin-link-picker/fields" precedence="default">
+              {FIELDS_CSS}
+            </style>
+            <div className={FIELDS_CONTAINER_CLASS}>
+              <Grid className={FIELDS_GRID_CLASS} gapX={1} gapY={6}>
+                <Box>
+                  {renderDefault({
+                    ...props,
+                    members: labelField,
+                  })}
+                </Box>
+                <Box ref={setAnchorElement}>
+                  {renderDefault({
+                    ...props,
+                    members: hasReference ? referenceField : urlField,
+                  })}
+                </Box>
+              </Grid>
+            </div>
+            {/* Same spacing Studio uses between fields */}
+            {extraMembers.length > 0
+              ? renderDefault({
                   ...props,
-                  members: labelField,
-                })}
-              </Box>
-              <Box ref={setAnchorElement}>
-                {renderDefault({
-                  ...props,
-                  members: hasReference ? referenceField : urlField,
-                })}
-              </Box>
-            </Grid>
-          </div>
-          {/* Same spacing Studio uses between fields */}
-          {extraMembers.length > 0
-            ? renderDefault({
-                ...props,
-                members: extraMembers,
-              })
-            : null}
-        </Stack>
-      )}
-    </PickerField>
+                  members: extraMembers,
+                })
+              : null}
+          </Stack>
+        )}
+      </PickerField>
+    </LocalizationContext.Provider>
   )
 }
 
