@@ -23,6 +23,9 @@ const sectionSlug = (headingField: string) =>
     },
   })
 
+/** A document's language, for the `markets` workspace; hidden like Markets' own field. */
+const language = defineField({name: 'language', type: 'string', hidden: true})
+
 /** Minimal stand-ins for the dataset's linkable types, so previews and search work. */
 const linkable = ['page', 'product', 'collection'].map((name) =>
   defineType({
@@ -31,6 +34,8 @@ const linkable = ['page', 'product', 'collection'].map((name) =>
     fields: [
       defineField({name: 'title', type: 'string'}),
       defineField({name: 'slug', type: 'slug'}),
+      // Set on the markets workspace's translated documents (sanity-plugin-markets)
+      language,
       // Pages have sections; the anchors Function turns each one into a `sectionAnchor` document
       ...(name === 'page'
         ? [
@@ -126,6 +131,7 @@ const anchorDemo = defineType({
   type: 'document',
   fields: [
     defineField({name: 'title', type: 'string'}),
+    language,
     defineField({name: 'link', title: 'Link with anchor', type: 'link'}),
     defineField({name: 'jumpTo', title: 'Standalone anchor', type: 'anchor'}),
     defineField({

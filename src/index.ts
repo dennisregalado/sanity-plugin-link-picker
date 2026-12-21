@@ -115,6 +115,7 @@ export {
   type LinkPickerLocaleResourceKeys,
 } from './i18n'
 export {SECTION_ANCHOR_TYPE} from './anchors'
+export type {LinkPickerLocalization} from './localization'
 export type {
   AnchorDefinition,
   AnchorInputProps,

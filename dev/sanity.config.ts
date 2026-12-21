@@ -70,4 +70,27 @@ export default defineConfig([
       }),
     ],
   },
+  {
+    ...shared,
+    name: 'markets',
+    title: 'Link picker (languages)',
+    basePath: '/markets',
+    schema: {types: anchorSchemaTypes},
+    plugins: [
+      structureTool(),
+      linkPicker(anchorRoutes, {
+        anchors: {documentTypes: ['page']},
+        origins: ['https://example.com'],
+        // What marketsLocalization(config) from sanity-plugin-markets/core returns
+        localization: {
+          defaultLanguage: 'en',
+          languages: [
+            {id: 'en', title: 'English'},
+            {id: 'fr', title: 'French'},
+          ],
+          group: 'coalesce(i18n.source._ref, _id)',
+        },
+      }),
+    ],
+  },
 ])

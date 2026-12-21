@@ -41,6 +41,8 @@ type NavigatorProps = {
   onNavigate?: () => void
   /** Section anchors: documents of these types can be opened to link to one of their sections */
   sections?: NavigatorSections
+  /** A GROQ filter for every document search across folders, such as the default language */
+  documentFilter?: string
 }
 
 function normalizeRoutes(
@@ -92,6 +94,7 @@ export function VisualEditorNavigator({
   optionIdPrefix = 'link-picker',
   onNavigate,
   sections,
+  documentFilter,
 }: NavigatorProps) {
   const filteredRoutes = routes ?? NO_ROUTES
   const menuItems = useMemo(
@@ -111,6 +114,7 @@ export function VisualEditorNavigator({
       sections={sections}
     >
       <NavigatorContent
+        documentFilter={documentFilter}
         documentTypes={documentTypes}
         menuItems={menuItems}
         searchQuery={searchQuery}
@@ -121,11 +125,13 @@ export function VisualEditorNavigator({
 }
 
 function NavigatorContent({
+  documentFilter,
   documentTypes,
   menuItems: propMenuItems,
   searchQuery,
   staticRoutes,
 }: {
+  documentFilter?: string
   documentTypes: string[]
   menuItems: MenuItem[]
   searchQuery?: string
@@ -169,6 +175,7 @@ function NavigatorContent({
       ) : trimmedSearchQuery ? (
         <SearchResults
           documentTypes={isFragment ? NO_DOCUMENT_TYPES : documentTypes}
+          filter={documentFilter}
           getTypedResult={getTypedRootResult}
           projection={sections ? HAS_SECTIONS_PROJECTION : undefined}
           query={trimmedSearchQuery}
