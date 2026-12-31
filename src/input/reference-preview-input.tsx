@@ -224,6 +224,7 @@ export function ReferencePreviewInput(props: InputProps) {
   }
 
   const handleReplace = useCallback(() => linkContext.replaceReference(props), [linkContext, props])
+  const referenceElementProps = useReferenceElementProps(props)
 
   return (
     <Card border radius={2} overflow="hidden">
@@ -241,6 +242,9 @@ export function ReferencePreviewInput(props: InputProps) {
           placement="top"
         >
           <Button
+            // The Studio focuses (and tracks focus on) the reference field through this button:
+            // a parent opening the link at its reference lands here, one Enter from replacing it
+            {...referenceElementProps}
             aria-label={t('reference.replace')}
             style={{clipPath: 'inset(3px round 2px)'}}
             disabled={props.readOnly}
@@ -252,6 +256,14 @@ export function ReferencePreviewInput(props: InputProps) {
       </Flex>
     </Card>
   )
+}
+
+/** The Studio's `elementProps` for the reference field: its focus target and focus handlers */
+function useReferenceElementProps(props: InputProps) {
+  const elementProps = 'elementProps' in props ? props.elementProps : undefined
+  if (!elementProps || typeof elementProps !== 'object' || !('ref' in elementProps)) return {}
+  const {id, onBlur, onFocus, ref} = elementProps
+  return {id, onBlur, onFocus, ref}
 }
 
 function isReferencePaneOpen(

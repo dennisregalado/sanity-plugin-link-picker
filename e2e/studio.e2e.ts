@@ -52,6 +52,17 @@ test.describe('link input', () => {
     ).toBeFocused()
   })
 
+  test('a link opened in an array item dialog focuses its URL search', async ({page}) => {
+    await openDocument(page, '/default/structure/linkDemo;link-demo', 'title')
+
+    // A new item opens in its dialog with the link itself focused: the link focuses its URL
+    // input, which opens the picker, rather than the label
+    await page.getByTestId('field-ctaList').getByRole('button', {name: 'Add item'}).click()
+    const url = page.getByRole('dialog').last().getByPlaceholder(LINK_PLACEHOLDER)
+    await expect(url).toBeFocused()
+    await expect(url).toHaveAttribute('aria-expanded', 'true')
+  })
+
   test('offers routes, and the typed text as a link', async ({page}) => {
     await openDocument(page, '/default/structure/linkDemo;link-demo', 'title')
     const input = page.getByTestId('field-emptyLink').getByPlaceholder('Search or paste a link')

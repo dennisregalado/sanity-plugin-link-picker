@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- When the Studio focuses a link field itself, the link focuses what the editor picks with: the
+  URL input, which opens the picker, or the Replace button of a link to a document. Before, the
+  label got focus. This is what happens when an array item with a link opens in its dialog, or
+  when a parent such as `sanity-plugin-sortable-tree`'s `focusField` points at the link.
+- The reference card takes the Studio's focus and presence (`elementProps`) on its Replace button.
+
 ## [3.2.0] - 2026-12-20
 
 ### Added

@@ -91,6 +91,19 @@ export function LinkInput(props: LinkInputProps) {
 
   const hasReference = Boolean(value?.reference)
 
+  // When the Studio focuses the link itself (a parent opening it, like an array item's dialog),
+  // focus what the editor picks with instead of the label: the reference's card when the link has
+  // one, else the URL input, which opens the picker
+  const focused = props.focused
+  const focusTarget = hasReference ? 'reference' : 'url'
+  // Only when the link gets focus, not when its value changes while it has it
+  const wasFocused = useRef(false)
+  useEffect(() => {
+    const gainedFocus = Boolean(focused) && !wasFocused.current
+    wasFocused.current = Boolean(focused)
+    if (gainedFocus && !readOnly) onPathFocus([focusTarget])
+  }, [focused, focusTarget, onPathFocus, readOnly])
+
   const labelField = useMemo(() => {
     return members.filter((member) => getMemberFieldName(member) === 'label')
   }, [members])
