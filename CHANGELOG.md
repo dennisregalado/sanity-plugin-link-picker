@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [3.3.0] - 2027-01-01
+
 ### Changed
 
 - When the Studio focuses a link field itself, the link focuses what the editor picks with: the
@@ -265,7 +267,9 @@ Requires Sanity Studio 6. See [MIGRATION.md](./MIGRATION.md#upgrading-from-1x-to
 - Renamed to `sanity-plugin-link-picker`; `linkPicker(routes, options)` API with `route`, `group` and
   `documents` helpers. See [MIGRATION.md](./MIGRATION.md#migrating-from-sanity-plugin-link-to-11).
 
-[Unreleased]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v3.2.0...v3.3.0
+[3.2.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.6.0...v3.0.0
 [2.6.0]: https://github.com/dennisregalado/sanity-plugin-link-picker/compare/v2.5.1...v2.6.0
